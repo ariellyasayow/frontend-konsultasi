@@ -4,6 +4,7 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import LayoutMahasiswa from "./components/LayoutMahasiswa";
 import LayoutDosen from "./components/LayoutDosen";
+import StatusPengajuan from "./pages/mahasiswa/StatusPengajuan"; 
 
 // Auth
 import Login from "./pages/auth/Login";
@@ -34,6 +35,7 @@ function App() {
               <Route path="dashboard" element={<DashboardMahasiswa />} />
               <Route path="booking" element={<BookingForm />} />
               <Route path="riwayat" element={<RiwayatMahasiswa />} />
+              <Route path="status" element={<StatusPengajuan />} />
             </Route>
             
             {/* Dosen routes (Nanti kita buatkan LayoutDosen juga) */}
