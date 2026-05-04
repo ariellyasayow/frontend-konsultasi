@@ -5,9 +5,9 @@ export default function CardAntrean({ mhs }) {
   const navigate = useNavigate();
 
   // Fungsi saat tombol di kartu ditekan
-  const handleAksi = () => {
+  const handleAksi = (mode) => {
     // Arahkan dosen ke halaman detail yang baru kita buat
-    navigate(`/dosen/detail-pengajuan/${mhs.id}`);
+    navigate(`/dosen/detail-pengajuan/${mhs.id}?aksi=${mode}`);
   };
 
   return (
@@ -38,13 +38,13 @@ export default function CardAntrean({ mhs }) {
       {/* Area Tombol Tolak & Terima di Kartu */}
       <div className="flex items-center gap-2 shrink-0">
         <button 
-          onClick={handleAksi}
+          onClick={() => handleAksi("tolak")}
           className="px-5 py-2.5 bg-white border-2 border-red-200 hover:bg-red-50 text-red-600 text-xs font-bold rounded-xl transition-all"
         >
           Tolak
         </button>
         <button 
-          onClick={handleAksi}
+          onClick={() => handleAksi("terima")}
           className="px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-md hover:shadow-lg transition-all"
         >
           Terima

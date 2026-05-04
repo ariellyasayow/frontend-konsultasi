@@ -6,9 +6,11 @@ export default function StatusPengajuan() {
   const navigate = useNavigate();
   const { bookings, lecturers, currentUser, updateBookingStatus } = useAppContext();
   
-  // Mengambil data bimbingan yang berstatus "Menunggu Konfirmasi"
+  // Mengambil pengajuan terbaru yang masih perlu dipantau mahasiswa.
   const booking = bookings.find(
-    (b) => b.student_id === currentUser.id && b.status === "Menunggu Konfirmasi"
+    (b) =>
+      b.student_id === currentUser.id &&
+      ["Menunggu Konfirmasi", "Disetujui", "Ditolak"].includes(b.status)
   );
 
   const dosen = lecturers.find((l) => l.id === booking?.lecturer_id);
@@ -35,8 +37,8 @@ export default function StatusPengajuan() {
           Kembali ke Dashboard
         </Link>
         <div className="bg-white rounded-2xl shadow-sm border border-[#c3c1af]/60 p-10">
-          <h1 className="text-2xl font-black text-[#405a5c] mb-2">Tidak ada pengajuan menunggu</h1>
-          <p className="text-sm text-[#405a5c]/65 mb-6">Booking yang sedang diproses akan tampil di sini.</p>
+          <h1 className="text-2xl font-black text-[#405a5c] mb-2">Tidak ada pengajuan aktif</h1>
+          <p className="text-sm text-[#405a5c]/65 mb-6">Booking terbaru yang menunggu, disetujui, atau ditolak akan tampil di sini.</p>
           <button onClick={() => navigate("/mahasiswa/booking")} className="px-5 py-3 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all">
             Ajukan Konsultasi Baru
           </button>
@@ -89,12 +91,12 @@ export default function StatusPengajuan() {
             <section>
               <h3 className="text-[10px] font-bold text-[#405a5c]/45 uppercase tracking-widest mb-4">Dosen Pembimbing</h3>
               <div className="flex items-center gap-4 p-4 bg-[#f0efe6]/70 rounded-2xl border border-[#c3c1af]/50">
-                <div className={`w-12 h-12 ${dosen.color} text-white rounded-xl flex items-center justify-center font-bold text-xl shadow-inner`}>
-                  {dosen.inisial}
+                <div className={`w-12 h-12 ${dosen?.color || "bg-[#405a5c]"} text-white rounded-xl flex items-center justify-center font-bold text-xl shadow-inner`}>
+                  {dosen?.inisial || "?"}
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-[#405a5c]">{dosen.name}</p>
-                  <p className="text-[10px] font-bold text-[#5f7e7b] uppercase tracking-wider">{dosen.specialization}</p>
+                  <p className="text-sm font-bold text-[#405a5c]">{dosen?.name || "Dosen Tidak Ditemukan"}</p>
+                  <p className="text-[10px] font-bold text-[#5f7e7b] uppercase tracking-wider">{dosen?.specialization || "Pembimbing Akademik"}</p>
                 </div>
               </div>
             </section>
@@ -106,6 +108,15 @@ export default function StatusPengajuan() {
               "{booking.catatan}"
             </p>
           </div>
+
+          {booking.status !== "Menunggu Konfirmasi" && booking.catatanDosen && (
+            <div className="border-t border-[#c3c1af]/40 pt-8 mt-8">
+              <h3 className="text-[10px] font-bold text-[#405a5c]/45 uppercase tracking-widest mb-4">Catatan Dosen</h3>
+              <p className="text-sm text-[#405a5c]/75 italic leading-relaxed bg-[#f0efe6]/50 p-6 rounded-2xl border border-[#c3c1af]/40">
+                "{booking.catatanDosen}"
+              </p>
+            </div>
+          )}
 
           {/* Area Tombol Aksi */}
           {booking.status === "Menunggu Konfirmasi" && (

@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import CardAntrean from "../../components/CardAntrean";
 import { useAppContext } from "../../context/AppContext";
 
 export default function DashboardDosen() {
   const { bookings, students, lecturers, currentDosen } = useAppContext();
+  const [visibleLimit, setVisibleLimit] = useState(4);
 
   // LOGIKA: Filter bimbingan yang masuk ke dosen ini & statusnya masih menunggu
   const antreanMahasiswa = bookings
@@ -20,6 +21,8 @@ export default function DashboardDosen() {
       };
     })
     .sort((a, b) => b.priority_score - a.priority_score); // Urutkan dari skor tertinggi
+  const antreanTampil = antreanMahasiswa.slice(0, visibleLimit);
+  const semuaAntreanTampil = visibleLimit >= antreanMahasiswa.length;
 
   return (
     <div className="w-full max-w-6xl mx-auto font-sans pb-12 p-8 lg:p-12">
@@ -39,7 +42,7 @@ export default function DashboardDosen() {
 
       <div className="space-y-4 mb-8">
         {antreanMahasiswa.length > 0 ? (
-          antreanMahasiswa.map((mhs) => (
+          antreanTampil.map((mhs) => (
             <CardAntrean key={mhs.id} mhs={mhs} />
           ))
         ) : (
@@ -50,8 +53,12 @@ export default function DashboardDosen() {
       </div>
 
       <div className="flex justify-center">
-        <button className="px-6 py-2.5 border-2 border-[#c3c1af]/60 text-xs font-extrabold text-[#405a5c]/70 rounded-full tracking-widest uppercase hover:bg-white transition-colors">
-          Muat Lebih Banyak
+        <button
+          onClick={() => setVisibleLimit((prev) => Math.min(prev + 4, antreanMahasiswa.length))}
+          disabled={semuaAntreanTampil}
+          className="px-6 py-2.5 border-2 border-[#c3c1af]/60 text-xs font-extrabold text-[#405a5c]/70 rounded-full tracking-widest uppercase hover:bg-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {semuaAntreanTampil ? "Semua Data Tampil" : "Muat Lebih Banyak"}
         </button>
       </div>
     </div>

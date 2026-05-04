@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAppContext } from "../../context/AppContext";
 
 export default function DetailPengajuan() {
   const navigate = useNavigate();
   const { bookingId } = useParams();
+  const [searchParams] = useSearchParams();
   const { bookings, students, schedules, currentDosen, updateBookingStatus } = useAppContext();
 
   const booking = bookings.find(
@@ -15,7 +16,10 @@ export default function DetailPengajuan() {
     (item) => item.lecturer_id === currentDosen.id && item.is_available
   );
 
-  const [actionMode, setActionMode] = useState(null);
+  const requestedAction = searchParams.get("aksi");
+  const [actionMode, setActionMode] = useState(
+    ["tolak", "terima"].includes(requestedAction) ? requestedAction : null
+  );
   const [alasanTolak, setAlasanTolak] = useState("");
   const [jadwalDipilih, setJadwalDipilih] = useState("");
 

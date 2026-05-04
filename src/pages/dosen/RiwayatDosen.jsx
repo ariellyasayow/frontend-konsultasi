@@ -4,6 +4,8 @@ import { useAppContext } from "../../context/AppContext";
 export default function RiwayatDosen() {
   const { bookings, students, currentDosen } = useAppContext();
   const [activeTab, setActiveTab] = useState("Semua Peran");
+  const [keyword, setKeyword] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
 
   const historyData = bookings
     .filter((booking) =>
@@ -33,6 +35,22 @@ export default function RiwayatDosen() {
         color: booking.status === "Selesai" ? "bg-[#5f7e7b]" : "bg-[#405a5c]",
       };
     });
+  const normalizedKeyword = keyword.trim().toLowerCase();
+  const normalizedDateFilter = dateFilter.trim().toLowerCase();
+  const filteredHistoryData = historyData.filter((item) => {
+    const matchesTab = activeTab === "Semua Peran" || item.status === activeTab;
+    const matchesKeyword =
+      !normalizedKeyword ||
+      item.nama.toLowerCase().includes(normalizedKeyword) ||
+      item.topik.toLowerCase().includes(normalizedKeyword) ||
+      item.subTopik.toLowerCase().includes(normalizedKeyword);
+    const matchesDate = !normalizedDateFilter || item.tanggal.toLowerCase().includes(normalizedDateFilter);
+
+    return matchesTab && matchesKeyword && matchesDate;
+  });
+  const totalJamBimbingan = historyData.filter((item) => item.status === "Selesai").length * 2;
+  const mahasiswaDilayani = new Set(historyData.map((item) => item.nama)).size;
+  const dokumenDiperiksa = historyData.length;
 
   return (
     <div className="w-full max-w-6xl mx-auto font-sans pb-12 p-8 lg:p-12">
@@ -82,9 +100,8 @@ export default function RiwayatDosen() {
 
             {/* List Riwayat */}
             <div className="space-y-3">
-              {historyData
-                .filter((item) => activeTab === "Semua Peran" || item.status === activeTab)
-                .map((item) => (
+              {filteredHistoryData.length > 0 ? (
+                filteredHistoryData.map((item) => (
                 <div key={item.id} className="bg-white rounded-2xl p-4 lg:px-6 border border-[#c3c1af]/40 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col md:flex-row md:items-center gap-4 group">
                   
                   {/* Nama & Profil (Col 4) */}
@@ -117,14 +134,22 @@ export default function RiwayatDosen() {
                       <span className="px-2.5 py-1 bg-[#5f7e7b]/15 text-[#405a5c] text-[9px] font-extrabold rounded uppercase tracking-wider">
                         {item.status}
                       </span>
-                      <button className="text-[#405a5c]/45 hover:text-[#405a5c] p-1">
+                      <button
+                        onClick={() => alert(`Riwayat ${item.status}: ${item.nama} - ${item.topik}`)}
+                        className="text-[#405a5c]/45 hover:text-[#405a5c] p-1"
+                      >
                         <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"></path></svg>
                       </button>
                     </div>
                   </div>
 
                 </div>
-              ))}
+              ))
+              ) : (
+                <div className="text-center py-10 bg-[#f0efe6]/50 border border-dashed border-[#c3c1af]/60 rounded-2xl">
+                  <p className="text-sm font-medium text-[#405a5c]/65">Belum ada riwayat untuk filter ini.</p>
+                </div>
+              )}
             </div>
 
           </div>
@@ -140,19 +165,22 @@ export default function RiwayatDosen() {
             <div className="space-y-6 mb-10">
               <div className="flex justify-between items-end border-b border-white/10 pb-4">
                 <span className="text-sm text-gray-300 font-medium">Total Jam Bimbingan</span>
-                <span className="text-2xl font-black">320j</span>
+                <span className="text-2xl font-black">{totalJamBimbingan}j</span>
               </div>
               <div className="flex justify-between items-end border-b border-white/10 pb-4">
                 <span className="text-sm text-gray-300 font-medium">Mahasiswa Dilayani</span>
-                <span className="text-2xl font-black">45</span>
+                <span className="text-2xl font-black">{mahasiswaDilayani}</span>
               </div>
               <div className="flex justify-between items-end border-b border-white/10 pb-4">
                 <span className="text-sm text-gray-300 font-medium">Dokumen Diperiksa</span>
-                <span className="text-2xl font-black">112</span>
+                <span className="text-2xl font-black">{dokumenDiperiksa}</span>
               </div>
             </div>
 
-            <button className="w-full py-3.5 bg-white hover:bg-[#f0efe6] text-[#405a5c] text-sm font-extrabold rounded-xl transition-colors shadow-sm">
+            <button
+              onClick={() => window.print()}
+              className="w-full py-3.5 bg-white hover:bg-[#f0efe6] text-[#405a5c] text-sm font-extrabold rounded-xl transition-colors shadow-sm"
+            >
               Unduh Laporan Tahunan
             </button>
           </div>
@@ -165,7 +193,13 @@ export default function RiwayatDosen() {
               <div>
                 <label className="block text-[10px] font-extrabold text-gray-400 tracking-widest uppercase mb-2">Rentang Tanggal</label>
                 <div className="relative">
-                  <input type="text" placeholder="Pilih tanggal..." className="w-full bg-white border border-[#c3c1af]/70 text-[#405a5c] rounded-xl px-4 py-3 pr-10 focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] text-sm" />
+                  <input
+                    type="text"
+                    value={dateFilter}
+                    onChange={(event) => setDateFilter(event.target.value)}
+                    placeholder="Pilih tanggal..."
+                    className="w-full bg-white border border-[#c3c1af]/70 text-[#405a5c] rounded-xl px-4 py-3 pr-10 focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] text-sm"
+                  />
                   <div className="absolute inset-y-0 right-0 flex items-center px-4 text-gray-400">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                   </div>
@@ -175,7 +209,13 @@ export default function RiwayatDosen() {
               <div>
                 <label className="block text-[10px] font-extrabold text-gray-400 tracking-widest uppercase mb-2">Kata Kunci</label>
                 <div className="relative">
-                  <input type="text" placeholder="Cari topik..." className="w-full bg-white border border-[#c3c1af]/70 text-[#405a5c] rounded-xl px-4 py-3 pr-10 focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] text-sm" />
+                  <input
+                    type="text"
+                    value={keyword}
+                    onChange={(event) => setKeyword(event.target.value)}
+                    placeholder="Cari topik..."
+                    className="w-full bg-white border border-[#c3c1af]/70 text-[#405a5c] rounded-xl px-4 py-3 pr-10 focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] text-sm"
+                  />
                   <div className="absolute inset-y-0 right-0 flex items-center px-4 text-gray-400">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                   </div>
@@ -183,7 +223,10 @@ export default function RiwayatDosen() {
               </div>
             </div>
 
-            <button className="w-full py-3 bg-white border-2 border-[#c3c1af]/70 hover:border-[#405a5c] text-[#405a5c] text-sm font-bold rounded-xl transition-colors shadow-sm">
+            <button
+              onClick={() => alert("Filter arsip diterapkan. Daftar riwayat sudah mengikuti kata kunci dan tab aktif.")}
+              className="w-full py-3 bg-white border-2 border-[#c3c1af]/70 hover:border-[#405a5c] text-[#405a5c] text-sm font-bold rounded-xl transition-colors shadow-sm"
+            >
               Filter Arsip
             </button>
           </div>

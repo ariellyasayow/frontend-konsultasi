@@ -16,8 +16,8 @@ export default function Login() {
 
     // LOGIKA VALIDASI EMAIL KAMPUS
     if (activeTab === "mahasiswa") {
-      if (!email.endsWith("@student.unklab.ac.id")) {
-        setErrorMsg("Akses ditolak. Mahasiswa wajib menggunakan email @student.unklab.ac.id");
+      if (!email.endsWith("@student.unklab.ac.id") && !email.endsWith("@unklab.ac.id")) {
+        setErrorMsg("Akses ditolak. Mahasiswa wajib menggunakan email kampus UNKLAB.");
         return; // Hentikan eksekusi login
       }
     } else {
