@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 export default function CardDosen({ dosen }) {
   return (
-    <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-100 transition-all flex flex-col">
+    <div className="bg-white rounded-2xl p-6 border border-[#c3c1af]/40 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col">
       
       {/* Header Kartu: Profil Dosen */}
       <div className="flex items-start gap-4 mb-4">
@@ -11,8 +11,8 @@ export default function CardDosen({ dosen }) {
           {dosen.inisial}
         </div>
         <div>
-          <h3 className="font-bold text-[#0B1B3D] leading-tight mb-1">{dosen.nama}</h3>
-          <p className="text-[10px] font-extrabold text-blue-600 tracking-widest uppercase">
+          <h3 className="font-bold text-[#405a5c] leading-tight mb-1">{dosen.nama}</h3>
+          <p className="text-[10px] font-extrabold text-[#5f7e7b] tracking-widest uppercase">
             {dosen.fakultas}
           </p>
         </div>
@@ -20,10 +20,10 @@ export default function CardDosen({ dosen }) {
 
       {/* Keahlian / Topik */}
       <div className="mb-6 flex-1">
-        <p className="text-xs text-gray-500 mb-2 font-medium">Spesialisasi:</p>
+        <p className="text-xs text-[#405a5c]/55 mb-2 font-medium">Spesialisasi:</p>
         <div className="flex flex-wrap gap-2">
           {dosen.keahlian.map((skill, idx) => (
-            <span key={idx} className="px-2 py-1 bg-gray-50 text-slate-600 border border-gray-200 text-[10px] font-bold rounded-md">
+            <span key={idx} className="px-2 py-1 bg-[#f0efe6] text-[#405a5c]/75 border border-[#c3c1af]/50 text-[10px] font-bold rounded-md">
               {skill}
             </span>
           ))}
@@ -31,7 +31,7 @@ export default function CardDosen({ dosen }) {
       </div>
 
       {/* Tombol Aksi */}
-      <Link to="/mahasiswa/booking" className="w-full py-2.5 bg-white border-2 border-gray-100 hover:border-[#0B1B3D] text-[#0B1B3D] text-sm font-bold rounded-xl text-center transition-colors">
+      <Link to="/mahasiswa/booking" className="w-full py-2.5 bg-white border-2 border-[#c3c1af]/60 hover:border-[#405a5c] text-[#405a5c] text-sm font-bold rounded-xl text-center transition-colors">
         Ajukan Bimbingan
       </Link>
     </div>

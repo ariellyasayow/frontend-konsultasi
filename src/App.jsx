@@ -5,6 +5,8 @@ import Footer from "./components/Footer";
 import LayoutMahasiswa from "./components/LayoutMahasiswa";
 import LayoutDosen from "./components/LayoutDosen";
 import StatusPengajuan from "./pages/mahasiswa/StatusPengajuan"; 
+import PengaturanAkun from "./pages/PengaturanAkun";
+
 
 // Auth
 import Login from "./pages/auth/Login";
@@ -19,37 +21,44 @@ import DashboardDosen from "./pages/dosen/DashboardDosen";
 import DetailPengajuan from "./pages/dosen/DetailPengajuan";
 import PengaturanJadwal from "./pages/dosen/PengaturanJadwal";
 import RiwayatDosen from "./pages/dosen/RiwayatDosen";
+import { AppProvider } from "./context/AppContext";
 
 function App() {
   return (
-    <Router>
-      <div className="flex flex-col min-h-screen">
-        <Navbar />
-        <div className="flex-1">
-          <Routes>
-            <Route path="/" element={<Navigate to="/login" replace />} />
-            <Route path="/login" element={<Login />} />
+    <AppProvider>
+      <Router>
+        <div className="flex flex-col min-h-screen bg-[#f0efe6] text-[#405a5c]">
+          <Navbar />
+          <div className="flex-1">
+            <Routes>
+              <Route path="/" element={<Navigate to="/login" replace />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/pengaturan" element={<Navigate to="/mahasiswa/pengaturan" replace />} />
 
-            {/* Mahasiswa routes (Sekarang dibungkus oleh LayoutMahasiswa) */}
-            <Route path="/mahasiswa" element={<LayoutMahasiswa />}>
-              <Route path="dashboard" element={<DashboardMahasiswa />} />
-              <Route path="booking" element={<BookingForm />} />
-              <Route path="riwayat" element={<RiwayatMahasiswa />} />
-              <Route path="status" element={<StatusPengajuan />} />
-            </Route>
-            
-            {/* Dosen routes (Nanti kita buatkan LayoutDosen juga) */}
-            <Route path="/dosen" element={<LayoutDosen />}>
-              <Route path="dashboard" element={<DashboardDosen />} />
-              <Route path="detail-pengajuan" element={<DetailPengajuan />} />
-              <Route path="jadwal" element={<PengaturanJadwal />} />
-              <Route path="riwayat" element={<RiwayatDosen />} />
-            </Route>
-          </Routes>
+              {/* Mahasiswa routes (Sekarang dibungkus oleh LayoutMahasiswa) */}
+              <Route path="/mahasiswa" element={<LayoutMahasiswa />}>
+                <Route path="dashboard" element={<DashboardMahasiswa />} />
+                <Route path="booking" element={<BookingForm />} />
+                <Route path="riwayat" element={<RiwayatMahasiswa />} />
+                <Route path="status" element={<StatusPengajuan />} />
+                <Route path="pengaturan" element={<PengaturanAkun />} />
+              </Route>
+              
+              {/* Dosen routes */}
+              <Route path="/dosen" element={<LayoutDosen />}>
+                <Route path="dashboard" element={<DashboardDosen />} />
+                <Route path="detail-pengajuan/:bookingId" element={<DetailPengajuan />} />
+                <Route path="detail-pengajuan" element={<Navigate to="/dosen/dashboard" replace />} />
+                <Route path="jadwal" element={<PengaturanJadwal />} />
+                <Route path="riwayat" element={<RiwayatDosen />} />
+                <Route path="pengaturan" element={<PengaturanAkun />} />
+              </Route>
+            </Routes>
+          </div>
+          <Footer />
         </div>
-        <Footer />
-      </div>
-    </Router>
+      </Router>
+    </AppProvider>
   );
 }
 

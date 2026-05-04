@@ -1,240 +1,255 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAppContext } from "../../context/AppContext";
 
 export default function DetailPengajuan() {
-  const [showApprovalForm, setShowApprovalForm] = useState(false);
+  const navigate = useNavigate();
+  const { bookingId } = useParams();
+  const { bookings, students, schedules, currentDosen, updateBookingStatus } = useAppContext();
 
-  // Mock Data disesuaikan dengan UI referensi dan konteks proyekmu
-  const data = {
-    nama: "Karen Putri Wendry",
-    program: "S.Kom, Informatika",
-    semester: "Tahun Akhir (Sem 8)",
-    ipk: "3.92 / 4.0",
-    jmlPengajuan: "12 Disetujui",
-    topik: "Adopsi AI Tools dalam Pembelajaran Pemrograman",
-    bidang: "Kecerdasan Buatan & Rekayasa Perangkat Lunak",
-    idRef: "AIL-2026-0082",
-    tujuan: "Pengajuan ini berfokus pada analisis efektivitas penggunaan alat kecerdasan buatan (seperti Copilot dan ChatGPT) terhadap pemahaman sintaks dasar pemrograman pada mahasiswa. Penelitian yang diusulkan bertujuan untuk menyelidiki apakah ketergantungan pada AI menghambat pembentukan logika dasar algoritmik.",
-    catatan: "Saya telah melampirkan kriteria responden hanya untuk mahasiswa Informatika angkatan 2024. Saya terutama khawatir tentang desain soal kuesioner di bagian C—apakah ini membutuhkan kalibrasi lebih lanjut, Pak?",
-    skor: 9.8,
-    waktu: "Diajukan 2 hari yang lalu",
-    tahap: "Validasi Instrumen",
-    konteksDosen: "Mahasiswa ini menunjukkan tingkat pemahaman metodologi kuantitatif yang solid. Pengajuan ini mengikuti diskusi kita sebelumnya tentang pembatasan ruang lingkup AI pada bahasa Python saja.",
-    lampiran: [
-      { nama: "Kuesioner_v2.pdf", ukuran: "1.4 MB", info: "Diperbarui kemarin", ikon: "text-red-500 bg-red-50" },
-      { nama: "Dataset_Awal.csv", ukuran: "842 KB", info: "Diperbarui 2 hari yang lalu", ikon: "text-blue-500 bg-blue-50" }
-    ]
+  const booking = bookings.find(
+    (item) => Number(item.id) === Number(bookingId) && item.lecturer_id === currentDosen.id
+  );
+  const mahasiswa = students.find((item) => item.id === booking?.student_id);
+  const jadwalTersedia = schedules.filter(
+    (item) => item.lecturer_id === currentDosen.id && item.is_available
+  );
+
+  const [actionMode, setActionMode] = useState(null);
+  const [alasanTolak, setAlasanTolak] = useState("");
+  const [jadwalDipilih, setJadwalDipilih] = useState("");
+
+  const buildBookingTime = (scheduleId) => {
+    const schedule = schedules.find((item) => item.id === Number(scheduleId));
+    if (!schedule) return booking.booking_time;
+
+    const dayIndex = {
+      Minggu: 0,
+      Senin: 1,
+      Selasa: 2,
+      Rabu: 3,
+      Kamis: 4,
+      Jumat: 5,
+      Sabtu: 6,
+    };
+
+    const date = new Date();
+    const targetDay = dayIndex[schedule.day] ?? date.getDay();
+    const diff = (targetDay + 7 - date.getDay()) % 7 || 7;
+    date.setDate(date.getDate() + diff);
+
+    const [hour, minute] = schedule.start_time.split(":").map(Number);
+    date.setHours(hour, minute, 0, 0);
+
+    return date.toISOString();
   };
 
-  return (
-    <div className="max-w-6xl mx-auto font-sans pb-12">
-      
-      {/* ================= HEADER SECTION ================= */}
-      <div className="flex flex-col md:flex-row justify-between items-start gap-6 mb-10">
-        <div className="flex-1">
-          {/* Breadcrumb */}
-          <div className="text-xs font-semibold text-gray-500 flex items-center gap-2 mb-4">
-            <Link to="/dosen/dashboard" className="hover:text-[#0B1B3D]">Pengajuan</Link>
-            <span>›</span>
-            <span className="text-gray-800">Tinjauan Pengajuan</span>
-          </div>
-          
-          {/* Judul Tesis */}
-          <h1 className="text-3xl lg:text-4xl font-extrabold text-[#0B1B3D] mb-4 leading-tight">
-            {data.topik}
-          </h1>
-          
-          {/* Badges Info */}
-          <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-gray-500">
-            <span className="px-3 py-1 bg-orange-100 text-orange-800 font-extrabold tracking-wide uppercase rounded">
-              Menunggu Tinjauan
-            </span>
-            <span>{data.waktu}</span>
-            <span>•</span>
-            <span>{data.tahap}</span>
-          </div>
-        </div>
+  const handleTolak = () => {
+    if (!alasanTolak.trim()) return alert("Mohon isi alasan penolakan!");
 
-        {/* Kotak Skor Prioritas (Kanan Atas) */}
-        <div className="border-2 border-teal-600/20 rounded-xl p-4 text-center min-w-[140px] bg-white">
-          <p className="text-[9px] font-extrabold text-gray-500 tracking-widest uppercase mb-1">Skor Prioritas</p>
-          <div className="text-4xl font-black text-[#0B1B3D]">
-            {data.skor}<span className="text-xl text-gray-400 font-bold">/10</span>
-          </div>
-          <p className="text-[9px] font-extrabold text-teal-600 tracking-widest uppercase mt-1">Urgensi Tinggi</p>
-        </div>
+    updateBookingStatus(booking.id, "Ditolak", {
+      catatanDosen: alasanTolak.trim(),
+    });
+
+    alert("Berhasil: Pengajuan telah ditolak dan mahasiswa akan dinotifikasi.");
+    navigate("/dosen/dashboard");
+  };
+
+  const handleTerima = () => {
+    if (!jadwalDipilih) return alert("Mohon pilih jadwal bimbingan!");
+
+    updateBookingStatus(booking.id, "Disetujui", {
+      schedule_id: Number(jadwalDipilih),
+      booking_time: buildBookingTime(jadwalDipilih),
+      catatanDosen: "Pengajuan disetujui. Silakan hadir sesuai jadwal yang dipilih.",
+    });
+
+    alert("Berhasil: Sesi bimbingan disetujui dan masuk ke jadwal mendatang.");
+    navigate("/dosen/dashboard");
+  };
+
+  if (!booking) {
+    return (
+      <div className="w-full max-w-4xl mx-auto p-12 text-center">
+        <h2 className="text-2xl font-bold text-[#405a5c]/70">
+          Tidak ada pengajuan untuk ditinjau.
+        </h2>
+        <Link to="/dosen/dashboard" className="text-[#5f7e7b] mt-4 inline-block hover:underline">
+          Kembali ke Dashboard
+        </Link>
       </div>
+    );
+  }
 
-      {/* ================= MAIN CONTENT (GRID) ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        
-        {/* KOLOM KIRI (Profil & Konteks) */}
-        <div className="lg:col-span-4 space-y-6">
-          
-          {/* Kartu Profil Mahasiswa */}
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 text-center">
-            <div className="w-20 h-20 mx-auto bg-teal-600 text-white rounded-2xl flex items-center justify-center font-bold text-3xl shadow-inner relative mb-4">
-              {data.nama.charAt(0)}
-              <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-green-500 border-2 border-white rounded-full"></div>
-            </div>
-            <h2 className="text-xl font-bold text-[#0B1B3D]">{data.nama}</h2>
-            <p className="text-xs text-gray-500 mb-6">{data.program}</p>
+  return (
+    <div className="w-full max-w-4xl mx-auto font-sans pb-12 p-8 lg:p-12 animate-fade-in-up">
+      <Link
+        to="/dosen/dashboard"
+        className="inline-flex items-center gap-2 text-sm font-bold text-[#405a5c]/60 hover:text-[#405a5c] mb-8 transition-colors"
+      >
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+        </svg>
+        Kembali ke Antrean
+      </Link>
 
-            <div className="space-y-3 text-sm mb-8">
-              <div className="flex justify-between border-b border-gray-50 pb-2">
-                <span className="text-gray-500">Semester</span>
-                <span className="font-bold text-slate-800">{data.semester}</span>
-              </div>
-              <div className="flex justify-between border-b border-gray-50 pb-2">
-                <span className="text-gray-500">IPK Saat Ini</span>
-                <span className="font-bold text-slate-800">{data.ipk}</span>
-              </div>
-              <div className="flex justify-between pb-2">
-                <span className="text-gray-500">Pengajuan</span>
-                <span className="font-bold text-slate-800">{data.jmlPengajuan}</span>
-              </div>
-            </div>
-
-            <button className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold rounded-lg transition-colors">
-              Lihat Riwayat Akademik
-            </button>
+      <div className="bg-white rounded-2xl shadow-sm hover:shadow-md border border-[#c3c1af]/40 transition-all duration-300 overflow-hidden">
+        <div className="bg-[#f0efe6] p-8 border-b border-[#c3c1af]/60 flex justify-between items-center">
+          <div>
+            <span className="px-3 py-1 bg-[#5f7e7b]/15 text-[#405a5c] text-[10px] font-extrabold tracking-widest uppercase rounded mb-3 inline-block">
+              Perlu Ditinjau
+            </span>
+            <h1 className="text-2xl font-black text-[#405a5c]">Tinjauan Bimbingan</h1>
           </div>
-
-          {/* Kartu Konteks Dosen (Dark Blue Box) */}
-          <div className="bg-[#1e293b] rounded-2xl p-6 shadow-md text-white relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-4 opacity-10">
-              <svg className="w-20 h-20" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2z"/></svg>
-            </div>
-            <h3 className="flex items-center gap-2 font-bold text-sm mb-4">
-              <svg className="w-5 h-5 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-              Konteks Dosen
-            </h3>
-            <p className="text-sm text-slate-300 leading-relaxed italic mb-6">
-              "{data.konteksDosen}"
-            </p>
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-              Konsultasi terakhir 14 hari yang lalu
-            </div>
+          <div className="flex flex-col items-center justify-center w-16 h-16 rounded-2xl bg-[#5f7e7b] border-4 border-white shadow-md transform translate-y-4">
+            <span className="text-2xl font-black text-white leading-none">{booking.priority_score}</span>
+            <span className="text-[8px] font-extrabold text-white/70 uppercase tracking-widest mt-1">
+              Skor
+            </span>
           </div>
         </div>
 
-        {/* KOLOM KANAN (Detail Konten & Aksi) */}
-        <div className="lg:col-span-8 space-y-8">
-          
-          <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100">
-            {/* Bidang & Ref */}
-            <div className="flex justify-between items-start mb-8">
-              <div>
-                <p className="text-[10px] font-extrabold text-gray-400 tracking-widest uppercase mb-1">Bidang Studi</p>
-                <p className="text-teal-700 font-bold">{data.bidang}</p>
+        <div className="p-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 mb-10">
+            <section>
+              <h3 className="text-[10px] font-bold text-[#405a5c]/45 uppercase tracking-widest mb-4">
+                Profil Mahasiswa
+              </h3>
+              <div className="flex items-center gap-4 p-4 bg-[#f0efe6]/70 rounded-2xl border border-[#c3c1af]/50">
+                <div className="w-12 h-12 bg-[#405a5c] text-white rounded-xl flex items-center justify-center font-bold text-xl shadow-inner">
+                  {mahasiswa?.name.charAt(0)}
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-[#405a5c]">{mahasiswa?.name}</p>
+                  <p className="text-[10px] font-bold text-[#5f7e7b] uppercase tracking-wider">
+                    Semester {mahasiswa?.semester} - {mahasiswa?.major}
+                  </p>
+                </div>
               </div>
-              <div className="text-right">
-                <p className="text-[10px] font-extrabold text-gray-400 tracking-widest uppercase mb-1">ID REF</p>
-                <p className="text-gray-600 font-mono text-sm">{data.idRef}</p>
+            </section>
+
+            <section>
+              <h3 className="text-[10px] font-bold text-[#405a5c]/45 uppercase tracking-widest mb-4">
+                Detail Pengajuan
+              </h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#405a5c]/60 mb-1">
+                    Tahap Skripsi
+                  </label>
+                  <p className="text-sm font-bold text-[#5f7e7b] uppercase tracking-wide">
+                    {booking.thesis_status}
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#405a5c]/60 mb-1">
+                    Topik Utama
+                  </label>
+                  <p className="text-sm font-bold text-[#405a5c] leading-relaxed">
+                    {booking.topic}
+                  </p>
+                </div>
               </div>
-            </div>
+            </section>
+          </div>
 
-            {/* Tujuan Penelitian */}
-            <div className="mb-8">
-              <h3 className="text-lg font-bold text-[#0B1B3D] mb-3">Tujuan Penelitian</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {data.tujuan}
-              </p>
-            </div>
+          <div className="border-t border-[#c3c1af]/40 pt-8 mb-10">
+            <h3 className="text-[10px] font-bold text-[#405a5c]/45 uppercase tracking-widest mb-4">
+              Catatan dari Mahasiswa
+            </h3>
+            <p className="text-sm text-[#405a5c]/75 italic leading-relaxed bg-[#f0efe6]/50 p-6 rounded-2xl border border-[#c3c1af]/40">
+              "{booking.catatan}"
+            </p>
+          </div>
 
-            {/* Catatan Pengajuan (Quote) */}
-            <div className="mb-8">
-              <h3 className="text-lg font-bold text-[#0B1B3D] mb-3">Catatan Pengajuan</h3>
-              <div className="bg-slate-50 p-6 rounded-xl border-l-4 border-gray-300 text-sm text-slate-600 leading-relaxed italic">
-                "{data.catatan}"
+          <div className="bg-[#f0efe6]/70 rounded-2xl p-6 border border-[#c3c1af]/60">
+            {actionMode === null && (
+              <div className="flex flex-col sm:flex-row gap-4">
+                <button
+                  onClick={() => setActionMode("tolak")}
+                  className="flex-1 py-4 bg-white hover:bg-red-50 text-red-600 text-sm font-bold rounded-xl border border-red-200 transition-all shadow-sm"
+                >
+                  Tolak Pengajuan
+                </button>
+                <button
+                  onClick={() => setActionMode("terima")}
+                  className="flex-1 py-4 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all"
+                >
+                  Setujui & Atur Jadwal
+                </button>
               </div>
-            </div>
+            )}
 
-            {/* Lampiran Sumber Daya */}
-            <div className="mb-10">
-              <h3 className="text-lg font-bold text-[#0B1B3D] mb-4">Lampiran Sumber Daya</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {data.lampiran.map((file, idx) => (
-                  <div key={idx} className="flex items-center gap-4 p-4 border border-gray-100 rounded-xl bg-gray-50/50 hover:bg-gray-50 transition-colors cursor-pointer">
-                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${file.ikon}`}>
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                    </div>
-                    <div>
-                      <p className="text-sm font-bold text-[#0B1B3D]">{file.nama}</p>
-                      <p className="text-[10px] text-gray-500 mt-0.5">{file.ukuran} • {file.info}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* ================= TOMBOL AKSI ================= */}
-            <div className="border-t border-gray-100 pt-6">
-              {!showApprovalForm ? (
-                <div className="flex flex-wrap items-center justify-end gap-4">
-                  <button className="px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50 rounded-lg transition-colors">
-                    Tolak Pengajuan
-                  </button>
-                  <button className="px-6 py-2.5 text-sm font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
-                    Minta Revisi
-                  </button>
-                  <button 
-                    onClick={() => setShowApprovalForm(true)}
-                    className="px-6 py-2.5 text-sm font-bold text-white bg-[#0B1B3D] hover:bg-slate-800 rounded-lg transition-colors flex items-center gap-2"
+            {actionMode === "tolak" && (
+              <div className="animate-fade-in-up">
+                <label className="block text-xs font-bold text-[#405a5c] uppercase tracking-wide mb-2">
+                  Alasan Penolakan (Wajib)
+                </label>
+                <textarea
+                  value={alasanTolak}
+                  onChange={(e) => setAlasanTolak(e.target.value)}
+                  placeholder="Berikan alasan mengapa pengajuan ini ditolak agar mahasiswa dapat memperbaikinya..."
+                  rows="3"
+                  className="w-full bg-white border border-[#c3c1af]/70 text-[#405a5c] rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] resize-none mb-4"
+                ></textarea>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setActionMode(null)}
+                    className="px-6 py-3 bg-gray-100 text-gray-700 text-sm font-bold rounded-xl hover:bg-gray-200 transition-all"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    Setujui Bimbingan
+                    Batal
+                  </button>
+                  <button
+                    onClick={handleTolak}
+                    className="flex-1 py-3 bg-red-600 text-white text-sm font-bold rounded-xl hover:bg-red-700 shadow-md hover:shadow-lg transition-all"
+                  >
+                    Konfirmasi Tolak
                   </button>
                 </div>
-              ) : (
-                /* Form Penjadwalan Muncul Jika "Setujui Bimbingan" Diklik */
-                <div className="bg-blue-50 p-6 rounded-xl border border-blue-100 animate-fade-in">
-                  <h4 className="font-bold text-[#0B1B3D] mb-4 text-sm">Tentukan Jadwal & Lokasi</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Jam Mulai</label>
-                      <input type="time" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Lokasi / Link GMeet</label>
-                      <input type="text" placeholder="Ruang Dosen atau Link Meet" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <button onClick={() => setShowApprovalForm(false)} className="px-4 py-2 text-xs font-bold text-gray-500 hover:bg-gray-200 rounded-lg">Batal</button>
-                    <button className="px-6 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-lg">Kirim Persetujuan</button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+              </div>
+            )}
 
-          {/* Riwayat Terkait (Bagian Bawah) */}
-          <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100">
-            <div className="flex justify-between items-center mb-6 border-b border-gray-100 pb-4">
-              <h3 className="text-lg font-bold text-[#0B1B3D]">Riwayat Terkait</h3>
-              <button className="text-sm font-bold text-teal-600 hover:underline">Arsip Lengkap ↗</button>
-            </div>
-            
-            <div className="space-y-4">
-              <div className="flex items-start gap-4 p-4 border border-emerald-100 bg-emerald-50/30 rounded-xl">
-                <svg className="w-5 h-5 text-emerald-500 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                <div>
-                  <h4 className="font-bold text-slate-800 text-sm">Tinjauan Bab 1 & 2 Selesai</h4>
-                  <p className="text-xs text-gray-500 mt-1">10 Okt 2026 • Disetujui oleh Anda</p>
+            {actionMode === "terima" && (
+              <div className="animate-fade-in-up">
+                <label className="block text-xs font-bold text-[#405a5c] uppercase tracking-wide mb-2">
+                  Pilih Slot Jadwal untuk Mahasiswa
+                </label>
+                <select
+                  value={jadwalDipilih}
+                  onChange={(e) => setJadwalDipilih(e.target.value)}
+                  className="w-full bg-white border border-[#c3c1af]/70 text-[#405a5c] rounded-xl px-4 py-4 focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] font-medium mb-4 cursor-pointer"
+                >
+                  <option value="" disabled>
+                    Pilih jadwal yang tersedia...
+                  </option>
+                  {jadwalTersedia.map((jadwal) => (
+                    <option key={jadwal.id} value={jadwal.id}>
+                      {jadwal.day}, {jadwal.start_time} - {jadwal.end_time} WITA (GMeet)
+                    </option>
+                  ))}
+                </select>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setActionMode(null)}
+                    className="px-6 py-3 bg-gray-100 text-gray-700 text-sm font-bold rounded-xl hover:bg-gray-200 transition-all"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    onClick={handleTerima}
+                    disabled={!jadwalDipilih}
+                    className={`flex-1 py-3 text-white text-sm font-bold rounded-xl transition-colors shadow-sm ${
+                      jadwalDipilih
+                        ? "bg-orange-600 hover:bg-orange-700 font-bold shadow-md hover:shadow-lg transition-all"
+                        : "bg-[#c3c1af] cursor-not-allowed"
+                    }`}
+                  >
+                    Konfirmasi Persetujuan
+                  </button>
                 </div>
               </div>
-              <div className="flex items-start gap-4 p-4 border border-emerald-100 bg-emerald-50/30 rounded-xl">
-                <svg className="w-5 h-5 text-emerald-500 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                <div>
-                  <h4 className="font-bold text-slate-800 text-sm">Persetujuan Topik AI Tools</h4>
-                  <p className="text-xs text-gray-500 mt-1">24 Ags 2026 • Menunggu dosen sekunder</p>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
-
         </div>
       </div>
     </div>

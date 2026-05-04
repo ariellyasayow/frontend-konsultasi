@@ -1,18 +1,25 @@
 import React from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 export default function SidebarDosen() {
   const location = useLocation();
+  const navigate = useNavigate();
 
   const getMenuClass = (path) => {
     return location.pathname.includes(path)
-      ? "flex items-center gap-3 px-4 py-3 bg-emerald-50 text-emerald-700 font-semibold rounded-xl transition-colors"
-      : "flex items-center gap-3 px-4 py-3 text-gray-500 hover:text-slate-800 hover:bg-gray-100 font-medium rounded-xl transition-colors";
+      ? "flex items-center gap-3 px-4 py-3 bg-[#405a5c] text-white font-semibold rounded-xl transition-colors shadow-sm"
+      : "flex items-center gap-3 px-4 py-3 text-[#405a5c]/65 hover:text-[#405a5c] hover:bg-[#f0efe6] font-medium rounded-xl transition-colors";
+  };
+
+  const handleLogout = () => {
+    if (window.confirm("Apakah Anda yakin ingin keluar dari sesi ini?")) {
+      navigate("/");
+    }
   };
 
   return (
-    <aside className="hidden lg:flex flex-col w-64 bg-slate-50 border-r border-gray-200 px-6 py-8 h-full">
-      <nav className="flex-1 space-y-2">
+    <aside className="w-64 bg-white h-screen sticky top-0 flex flex-col border-r border-[#c3c1af]/50 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
+      <nav className="flex-1 px-6 py-8 space-y-2">
         <Link to="/dosen/dashboard" className={getMenuClass("/dashboard")}>
            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
            Antrean (Dashboard)
@@ -26,6 +33,18 @@ export default function SidebarDosen() {
           Riwayat Sesi
         </Link>
       </nav>
+
+      <div className="p-4 border-t border-[#c3c1af]/50 mt-auto">
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-3 w-full px-4 py-3 text-red-500 hover:bg-red-50 font-bold rounded-xl transition-colors group"
+        >
+          <svg className="w-5 h-5 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+          </svg>
+          Keluar Akun
+        </button>
+      </div>
     </aside>
   );
 }

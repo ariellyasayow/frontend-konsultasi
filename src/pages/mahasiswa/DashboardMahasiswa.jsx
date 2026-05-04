@@ -1,41 +1,145 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { currentUser, dbLecturers, dbBookings } from "../../data/mockData";
 import CardDosen from "../../components/CardDosen";
 import ModalDetailJadwal from "../../components/ModalDetailJadwal";
-import ModalMilestone from "../../components/ModalMilestone"; // 1. IMPORT MODAL BARU
+import { useAppContext } from "../../context/AppContext";
 
 export default function DashboardMahasiswa() {
+  const { currentUser, lecturers, bookings } = useAppContext();
   const [viewMode, setViewMode] = useState("grid");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isMilestoneOpen, setIsMilestoneOpen] = useState(false); // 2. STATE UNTUK MILESTONE
 
-  const bookingMenunggu = dbBookings.find(b => b.status === "Menunggu Konfirmasi");
-  const bookingMendatang = dbBookings.find(b => b.status === "Disetujui");
-  const dosenMenunggu = bookingMenunggu ? dbLecturers.find(l => l.id === bookingMenunggu.lecturer_id) : null;
+  const bookingMenunggu = bookings.find(
+    b => b.student_id === currentUser.id && b.status === "Menunggu Konfirmasi"
+  );
+  const bookingMendatang = bookings.find(
+    b => b.student_id === currentUser.id && b.status === "Disetujui"
+  );
+  const dosenMenunggu = bookingMenunggu ? lecturers.find(l => l.id === bookingMenunggu.lecturer_id) : null;
+  const totalSesiSelesai = bookings.filter(
+    b => b.student_id === currentUser.id && b.status === "Selesai"
+  ).length;
+  const sesiMenunggu = bookings.filter(
+    b => b.student_id === currentUser.id && b.status === "Menunggu Konfirmasi"
+  ).length;
+  const roadmapSteps = [
+    {
+      title: "Pencarian Topik",
+      range: "0-24%",
+      message: "Bangun fondasi riset yang kuat dengan memperjelas masalah dan ruang lingkup topik.",
+    },
+    {
+      title: "Tahap Proposal",
+      range: "25-49%",
+      message: "Sedikit lagi menuju Sidang Proposal! Tetap semangat merevisi Bab 1-3.",
+    },
+    {
+      title: "Penelitian & Validasi",
+      range: "50-79%",
+      message: "Anda sudah masuk fase inti. Fokus pada validasi data, instrumen, dan catatan bimbingan.",
+    },
+    {
+      title: "Siap Sidang",
+      range: "80-100%",
+      message: "Finalisasi dokumen dan siapkan argumen terbaik untuk sidang akhir.",
+    },
+  ];
+  const activeStepIndex =
+    currentUser.progress >= 80 ? 3 : currentUser.progress >= 50 ? 2 : currentUser.progress >= 25 ? 1 : 0;
 
   return (
-    <div className="max-w-6xl mx-auto font-sans pb-12">
+    <div className="w-full max-w-6xl mx-auto font-sans pb-12 p-8 lg:p-12">
       
       {/* Header Dashboard */}
       <div className="mb-10">
-        <h1 className="text-3xl lg:text-4xl font-extrabold text-[#0B1B3D] mb-3">Dashboard Akademik</h1>
-        <p className="text-gray-500 text-sm max-w-3xl leading-relaxed">
+        <h1 className="text-3xl lg:text-4xl font-extrabold text-[#405a5c] mb-3">Dashboard Akademik</h1>
+        <p className="text-[#405a5c]/65 text-sm max-w-3xl leading-relaxed">
           Selamat datang kembali, {currentUser.name}. Tinjau status pengajuan Anda saat ini dan jelajahi mentor fakultas khusus untuk proyek Anda.
         </p>
       </div>
 
+      <section className="bg-white border border-[#c3c1af]/40 shadow-sm rounded-2xl p-6 mb-8 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
+          <div>
+            <p className="text-xs font-bold text-[#5f7e7b] uppercase tracking-widest mb-2">Roadmap Akademik</p>
+            <h2 className="text-2xl font-extrabold text-[#405a5c]">Progres Skripsi Anda</h2>
+          </div>
+          <div className="inline-flex items-center gap-2 self-start sm:self-auto px-3 py-1.5 rounded-full bg-orange-600/10 text-orange-700 text-xs font-black">
+            <span>{currentUser.progress}%</span>
+            <span className="w-1 h-1 rounded-full bg-orange-600"></span>
+            <span>{roadmapSteps[activeStepIndex].title}</span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto pb-2">
+          <ol className="min-w-[720px] grid grid-cols-4 gap-0" aria-label="Roadmap progres skripsi">
+            {roadmapSteps.map((step, index) => {
+              const isCompleted = index < activeStepIndex;
+              const isActive = index === activeStepIndex;
+              const isPending = index > activeStepIndex;
+
+              return (
+                <li key={step.title} className="relative flex flex-col items-center text-center px-3">
+                  {index < roadmapSteps.length - 1 && (
+                    <div
+                      className={`absolute top-6 left-1/2 w-full h-0.5 ${
+                        index < activeStepIndex
+                          ? "bg-[#405a5c]"
+                          : "border-t-2 border-dashed border-[#c3c1af]"
+                      }`}
+                    ></div>
+                  )}
+
+                  <div
+                    className={`relative z-10 w-12 h-12 rounded-full flex items-center justify-center border-4 border-white font-black shadow-sm ${
+                      isCompleted
+                        ? "bg-[#405a5c] text-white"
+                        : isActive
+                          ? "bg-orange-600 text-white shadow-[0_0_15px_rgba(234,88,12,0.4)] animate-pulse"
+                          : "bg-[#c3c1af]/30 text-gray-400"
+                    }`}
+                  >
+                    {isCompleted ? (
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"></path>
+                      </svg>
+                    ) : (
+                      <span>{index + 1}</span>
+                    )}
+                  </div>
+
+                  <div className="mt-4">
+                    <h3 className={`text-sm font-black ${isPending ? "text-gray-400" : "text-[#405a5c]"}`}>
+                      {step.title}
+                    </h3>
+                    <p className={`text-[10px] font-bold uppercase tracking-widest mt-1 ${isActive ? "text-orange-600" : "text-[#5f7e7b]/70"}`}>
+                      {step.range}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <div className="mt-6 rounded-xl bg-[#f0efe6]/70 border border-[#c3c1af]/40 p-4">
+          <p className="text-sm font-semibold text-[#405a5c] leading-relaxed">
+            {roadmapSteps[activeStepIndex].message}
+          </p>
+        </div>
+      </section>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12">
         {/* KARTU 1: Menunggu Konfirmasi */}
         {bookingMenunggu ? (
-          <Link to="/mahasiswa/status" className="lg:col-span-2 bg-[#FFF9F0] rounded-3xl p-8 border border-orange-100 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all block group">
-            <span className="inline-flex items-center gap-2 px-3 py-1 bg-orange-200 text-orange-800 text-[10px] font-extrabold tracking-widest uppercase rounded mb-6">
+          <Link to="/mahasiswa/status" className="lg:col-span-2 bg-white rounded-2xl p-8 border border-[#c3c1af]/40 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 block group">
+            <span className="inline-flex items-center gap-2 px-3 py-1 bg-[#5f7e7b]/15 text-[#405a5c] text-[10px] font-extrabold tracking-widest uppercase rounded mb-6">
               ⏳ {bookingMenunggu.status}
             </span>
-            <h2 className="text-2xl font-bold text-[#0B1B3D] mb-3 group-hover:text-orange-700 transition-colors">
+            <h2 className="text-2xl font-bold text-[#405a5c] mb-3 group-hover:text-[#5f7e7b] transition-colors">
               Menunggu konfirmasi dari {dosenMenunggu?.name.split(" ")[2] || "Dosen"}
             </h2>
-            <p className="text-sm font-medium text-slate-700 mb-8 max-w-xl leading-relaxed">
+            <p className="text-sm font-medium text-[#405a5c]/75 mb-8 max-w-xl leading-relaxed">
               Topik: "{bookingMenunggu.topic}"
             </p>
             <div className="flex items-center gap-4">
@@ -43,14 +147,14 @@ export default function DashboardMahasiswa() {
                 {dosenMenunggu?.inisial}
               </div>
               <div>
-                <p className="text-[10px] font-extrabold text-gray-400 tracking-widest uppercase mb-0.5">Dosen Pembimbing</p>
-                <p className="text-sm font-bold text-[#0B1B3D]">{dosenMenunggu?.name}</p>
+                <p className="text-[10px] font-extrabold text-[#405a5c]/45 tracking-widest uppercase mb-0.5">Dosen Pembimbing</p>
+                <p className="text-sm font-bold text-[#405a5c]">{dosenMenunggu?.name}</p>
               </div>
             </div>
           </Link>
         ) : (
-          <div className="lg:col-span-2 bg-gray-50 rounded-3xl p-8 border border-gray-200 flex items-center justify-center">
-            <p className="text-gray-500 font-medium">Tidak ada pengajuan yang menunggu.</p>
+          <div className="lg:col-span-2 bg-white rounded-2xl p-8 border border-[#c3c1af]/40 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex items-center justify-center">
+            <p className="text-[#405a5c]/60 font-medium">Tidak ada pengajuan yang menunggu.</p>
           </div>
         )}
 
@@ -59,36 +163,41 @@ export default function DashboardMahasiswa() {
           {bookingMendatang && (
             <div 
               onClick={() => setIsModalOpen(true)}
-              className="bg-white rounded-3xl p-6 border-l-4 border-emerald-500 shadow-sm border-y border-r border-gray-100 hover:shadow-md hover:-translate-y-1 transition-all block group cursor-pointer"
+              className="bg-white rounded-2xl p-6 border border-[#c3c1af]/40 border-l-4 border-l-[#5f7e7b] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 block group cursor-pointer"
             >
-              <p className="text-[10px] font-extrabold text-gray-400 tracking-widest uppercase mb-2">Target Mendatang</p>
-              <h3 className="text-xl font-bold text-[#0B1B3D] mb-2 group-hover:text-emerald-600 transition-colors">{bookingMendatang.thesis_status}</h3>
-              <p className="text-xs font-bold text-emerald-600">
+              <p className="text-[10px] font-extrabold text-[#405a5c]/45 tracking-widest uppercase mb-2">Target Mendatang</p>
+              <h3 className="text-xl font-bold text-[#405a5c] mb-2 group-hover:text-[#5f7e7b] transition-colors">{bookingMendatang.thesis_status}</h3>
+              <p className="text-xs font-bold text-[#5f7e7b]">
                 {new Date(bookingMendatang.booking_time).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} • {new Date(bookingMendatang.booking_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WITA
               </p>
             </div>
           )}
 
-          {/* KARTU 3: Progres Proyek (GANTI KE MODAL) */}
-          <div 
-            onClick={() => setIsMilestoneOpen(true)} // 3. NYALAKAN MODAL MILESTONE
-            className="bg-[#0B1B3D] rounded-3xl p-6 shadow-md hover:shadow-lg hover:-translate-y-1 transition-all block cursor-pointer group"
-          >
-            <p className="text-[10px] font-extrabold text-gray-400 tracking-widest uppercase mb-2">Progres Proyek</p>
-            <h3 className="text-4xl font-black text-white mb-4">{currentUser.progress}%</h3>
-            <div className="w-full h-2 bg-white/20 rounded-full overflow-hidden mb-2">
-              <div className="h-full bg-blue-500 rounded-full" style={{ width: `${currentUser.progress}%` }}></div>
+          {/* KARTU 3: Statistik Keaktifan */}
+          <div className="bg-[#405a5c] text-white rounded-2xl p-6 shadow-md border border-[#c3c1af]/40 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300">
+            <p className="text-[10px] font-bold text-[#c3c1af] tracking-widest uppercase mb-4">STATISTIK BIMBINGAN</p>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-xl bg-white/10 border border-white/10 p-4">
+                <p className="text-3xl font-black leading-none mb-2">{totalSesiSelesai}</p>
+                <p className="text-[10px] font-bold text-[#f0efe6] uppercase tracking-widest leading-snug">Total Sesi Selesai</p>
+              </div>
+              <div className="rounded-xl bg-orange-600/90 border border-orange-500 p-4 shadow-md">
+                <p className="text-3xl font-black leading-none mb-2">{sesiMenunggu}</p>
+                <p className="text-[10px] font-bold text-white uppercase tracking-widest leading-snug">Sesi Menunggu</p>
+              </div>
             </div>
-            <p className="text-[9px] text-blue-300 font-bold uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">Klik untuk detail milestone ↗</p>
+            <p className="mt-4 text-xs font-medium text-[#f0efe6]/80 leading-relaxed">
+              Pantau ritme bimbingan Anda dan jaga momentum penyelesaian skripsi.
+            </p>
           </div>
         </div>
       </div>
 
       {/* Daftar Dosen UI */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-gray-200 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#c3c1af]/60 pb-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-[#0B1B3D] mb-1">Daftar Dosen Tersedia</h2>
-          <p className="text-sm font-medium text-gray-500">Terhubung dengan para ahli untuk menyempurnakan metodologi penelitian Anda.</p>
+          <h2 className="text-2xl font-extrabold text-[#405a5c] mb-1">Daftar Dosen Tersedia</h2>
+          <p className="text-sm font-medium text-[#405a5c]/65">Terhubung dengan para ahli untuk menyempurnakan metodologi penelitian Anda.</p>
         </div>
         <div className="flex bg-gray-100 p-1 rounded-lg">
           <button onClick={() => setViewMode("grid")} className={`p-2 rounded-md transition-colors ${viewMode === "grid" ? "bg-white shadow-sm text-slate-800" : "text-gray-400 hover:text-slate-800"}`}><svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 0h6v6h-6v-6z"></path></svg></button>
@@ -97,17 +206,13 @@ export default function DashboardMahasiswa() {
       </div>
 
       <div className={viewMode === "grid" ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-6" : "grid grid-cols-1 gap-4 pt-6"}>
-        {dbLecturers.map((dosen) => (
+        {lecturers.map((dosen) => (
           <CardDosen key={dosen.id} dosen={{ ...dosen, nama: dosen.name, fakultas: currentUser.major, keahlian: [dosen.specialization] }} />
         ))}
       </div>
 
       {/* MODAL AREA */}
-      <ModalDetailJadwal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} data={bookingMendatang} dosen={dbLecturers.find(l => l.id === bookingMendatang?.lecturer_id)} />
-      
-      {/* 4. PANGGIL MODAL MILESTONE */}
-      <ModalMilestone isOpen={isMilestoneOpen} onClose={() => setIsMilestoneOpen(false)} progress={currentUser.progress} />
-
+      <ModalDetailJadwal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} data={bookingMendatang} dosen={lecturers.find(l => l.id === bookingMendatang?.lecturer_id)} />
     </div>
   );
 }

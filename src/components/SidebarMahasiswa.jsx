@@ -30,7 +30,7 @@ export default function SidebarMahasiswa() {
   };
 
   return (
-    <aside className="w-64 bg-white border-r border-gray-100 flex flex-col min-h-screen sticky top-0">
+    <aside className="w-64 bg-white h-screen sticky top-0 flex flex-col border-r border-[#c3c1af]/50 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
       
       {/* Navigasi Utama - Ditambahkan padding-top (pt-8) agar tidak mepet karena logo dihapus */}
       <nav className="flex-1 px-4 pt-8 space-y-2">
@@ -43,8 +43,8 @@ export default function SidebarMahasiswa() {
               to={item.path}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl font-bold transition-all ${
                 isActive 
-                  ? "bg-blue-50 text-blue-600 shadow-sm" 
-                  : "text-gray-500 hover:bg-gray-50 hover:text-slate-800" 
+                  ? "bg-[#405a5c] text-white shadow-sm" 
+                  : "text-[#405a5c]/65 hover:bg-[#f0efe6] hover:text-[#405a5c]" 
               }`}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -56,11 +56,11 @@ export default function SidebarMahasiswa() {
         })}
 
         {/* Pemisah UI */}
-        <div className="pt-6 mt-6 border-t border-gray-100">
+        <div className="pt-6 mt-6 border-t border-[#c3c1af]/50">
           {/* Tombol Call to Action (Konsultasi Baru) */}
           <Link 
             to="/mahasiswa/booking" 
-            className="flex items-center justify-center gap-2 w-full py-3.5 bg-[#0B1B3D] hover:bg-slate-800 text-white text-sm font-bold rounded-xl transition-all shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
+            className="flex items-center justify-center gap-2 w-full py-3.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"></path></svg>
             Konsultasi Baru
@@ -69,10 +69,10 @@ export default function SidebarMahasiswa() {
       </nav>
 
       {/* Tombol Logout */}
-      <div className="p-4 border-t border-gray-100 mt-auto">
+      <div className="p-4 border-t border-[#c3c1af]/50 mt-auto">
         <button
           onClick={handleLogout}
-          className="flex items-center gap-3 w-full px-4 py-3 text-red-500 hover:bg-red-50 hover:text-red-700 font-bold rounded-xl transition-colors group"
+          className="flex items-center gap-3 w-full px-4 py-3 text-[#405a5c]/65 hover:bg-[#f0efe6] hover:text-[#405a5c] font-bold rounded-xl transition-colors group"
         >
           <svg className="w-5 h-5 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
