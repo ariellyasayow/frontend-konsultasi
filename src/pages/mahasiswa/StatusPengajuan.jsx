@@ -109,11 +109,11 @@ export default function StatusPengajuan() {
             </p>
           </div>
 
-          {booking.status !== "Menunggu Konfirmasi" && booking.catatanDosen && (
+          {booking.status !== "Menunggu Konfirmasi" && booking.catatan_dosen && (
             <div className="border-t border-[#c3c1af]/40 pt-8 mt-8">
               <h3 className="text-[10px] font-bold text-[#405a5c]/45 uppercase tracking-widest mb-4">Catatan Dosen</h3>
               <p className="text-sm text-[#405a5c]/75 italic leading-relaxed bg-[#f0efe6]/50 p-6 rounded-2xl border border-[#c3c1af]/40">
-                "{booking.catatanDosen}"
+                "{booking.catatan_dosen}"
               </p>
             </div>
           )}

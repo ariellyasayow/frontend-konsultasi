@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import axiosInstance from "../../api/axiosInstance";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -10,29 +11,37 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  const handleLogin = (e) => {
+  const [loading, setLoading] = useState(false);
+
+  const handleLogin = async (e) => {
     e.preventDefault();
-    setErrorMsg(""); // Reset error setiap kali submit
+    setErrorMsg("");
+    setLoading(true);
 
-    // LOGIKA VALIDASI EMAIL KAMPUS
-    if (activeTab === "mahasiswa") {
-      if (!email.endsWith("@student.unklab.ac.id") && !email.endsWith("@unklab.ac.id")) {
-        setErrorMsg("Akses ditolak. Mahasiswa wajib menggunakan email kampus UNKLAB.");
-        return; // Hentikan eksekusi login
-      }
-    } else {
-      // Validasi dosen (bisa ditambahkan khusus jika perlu, misal @unklab.ac.id)
-      if (!email.includes("@")) {
-         setErrorMsg("Masukkan format email dosen yang valid.");
-         return;
-      }
-    }
+    try {
+      // Panggil backend API
+      const res = await axiosInstance.post("/auth/login", {
+        email,
+        password
+      });
 
-    // Jika lolos validasi, arahkan ke dashboard masing-masing.
-    if (activeTab === "mahasiswa") {
-      navigate("/mahasiswa/dashboard");
-    } else {
-      navigate("/dosen/dashboard");
+      // Simpan token
+      localStorage.setItem("token", res.data.token);
+
+      // Arahkan ke dashboard
+      if (res.data.user.role === "mahasiswa") {
+        navigate("/mahasiswa/dashboard");
+      } else {
+        navigate("/dosen/dashboard");
+      }
+      
+      // Merefresh window agar AppContext memuat ulang JWT dari localStorage
+      window.location.reload();
+
+    } catch (error) {
+      setErrorMsg(error.response?.data?.error || "Kredensial tidak valid atau server bermasalah.");
+    } finally {
+      setLoading(false);
     }
   };
 

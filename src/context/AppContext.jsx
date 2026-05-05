@@ -1,11 +1,5 @@
-import React, { createContext, useContext, useMemo, useState } from "react";
-import {
-  currentUser as mockCurrentUser,
-  dbBookings,
-  dbLecturers,
-  dbSchedules,
-  dbStudents,
-} from "../data/mockData";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import axiosInstance from "../api/axiosInstance";
 
 export const BOOKING_STATUSES = [
   "Menunggu Konfirmasi",
@@ -16,88 +10,6 @@ export const BOOKING_STATUSES = [
 ];
 
 const AppContext = createContext(null);
-
-const currentDosenSeed = {
-  id: 1,
-  user_id: 201,
-  name: "Dr. Ir. Budi Santoso, M.Kom.",
-  email: "budi.santoso@unklab.ac.id",
-  role: "dosen",
-};
-
-const historySeed = [
-  {
-    id: 7,
-    student_id: 1,
-    lecturer_id: 1,
-    schedule_id: 1,
-    topic: "Review Bab 2 dan arah metodologi Game Edukasi 3D Waruga",
-    thesis_status: "Tinjauan Pustaka",
-    priority_score: 78,
-    status: "Selesai",
-    booking_time: "2026-03-18T10:00:00",
-    catatan: "Mohon masukan untuk memperkuat landasan teori dan referensi utama.",
-    catatanDosen: "Literatur sudah mengarah benar. Tambahkan pembanding game edukasi lokal dan rapikan variabel evaluasi.",
-    location: "Google Meet",
-  },
-  {
-    id: 8,
-    student_id: 2,
-    lecturer_id: 1,
-    schedule_id: 2,
-    topic: "Validasi awal instrumen penelitian AI dalam pembelajaran pemrograman",
-    thesis_status: "Validasi Instrumen",
-    priority_score: 88,
-    status: "Selesai",
-    booking_time: "2026-03-25T14:00:00",
-    catatan: "Membutuhkan review indikator sebelum kuesioner dibagikan.",
-    catatanDosen: "Instrumen layak dilanjutkan dengan revisi minor pada skala jawaban dan wording indikator.",
-    location: "Ruang Dosen",
-  },
-  {
-    id: 9,
-    student_id: 1,
-    lecturer_id: 2,
-    schedule_id: 3,
-    topic: "Diskusi jadwal pengujian kuesioner AI ethics",
-    thesis_status: "Validasi Instrumen",
-    priority_score: 68,
-    status: "Ditolak",
-    booking_time: "2026-04-04T09:00:00",
-    catatan: "Saya ingin meminta waktu bimbingan untuk mengecek ulang format kuesioner.",
-    catatanDosen: "Jadwal bentrok dengan rapat prodi. Silakan ajukan ulang pada slot minggu berikutnya.",
-    location: "Google Meet",
-  },
-];
-
-const initialBookings = [
-  ...dbBookings.map((booking) => ({
-    ...booking,
-    schedule_id: booking.schedule_id || null,
-    catatanDosen: booking.catatanDosen || "",
-    location: booking.location || "Google Meet",
-  })),
-  ...historySeed,
-];
-
-const usersSeed = [
-  {
-    id: mockCurrentUser.user_id,
-    student_id: mockCurrentUser.id,
-    name: mockCurrentUser.name,
-    email: mockCurrentUser.email,
-    role: "mahasiswa",
-  },
-  {
-    id: currentDosenSeed.user_id,
-    lecturer_id: currentDosenSeed.id,
-    name: currentDosenSeed.name,
-    email: currentDosenSeed.email,
-    role: "dosen",
-  },
-];
-
-const nextBookingId = (items) => Math.max(0, ...items.map((item) => Number(item.id))) + 1;
 
 const formatBookingTimeFromSchedule = (schedule) => {
   if (!schedule) return new Date().toISOString();
@@ -140,26 +52,73 @@ const calculatePriorityScore = (student, thesisStatus) => {
 };
 
 export function AppProvider({ children }) {
-  const [users, setUsers] = useState(usersSeed);
-  const [students, setStudents] = useState(dbStudents);
-  const [lecturers, setLecturers] = useState(
-    dbLecturers.map((lecturer) =>
-      lecturer.id === currentDosenSeed.id
-        ? { ...lecturer, ...currentDosenSeed, name: lecturer.name }
-        : { ...lecturer, role: "dosen" }
-    )
-  );
-  const [schedules] = useState(dbSchedules);
-  const [bookings, setBookings] = useState(initialBookings);
+  const [users, setUsers] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [lecturers, setLecturers] = useState([]);
+  const [schedules, setSchedules] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const currentUser = {
-    ...mockCurrentUser,
-    ...(students.find((student) => student.id === mockCurrentUser.id) || {}),
+  const [currentUser, setCurrentUser] = useState(null);
+  const [currentDosen, setCurrentDosen] = useState(null);
+
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        // Cek JWT validasi dan dapatkan data user yang login
+        const resMe = await axiosInstance.get("/auth/me");
+        const userData = resMe.data;
+
+        if (userData.user.role === "mahasiswa") {
+          setCurrentUser(userData.mahasiswa);
+        } else if (userData.user.role === "dosen") {
+          setCurrentDosen(userData.dosen);
+        }
+        setIsAuthenticated(true);
+
+        // Fetch data aplikasi
+        const [resUsers, resStudents, resLecturers, resSchedules, resBookings] = await Promise.all([
+          axiosInstance.get("/users"),
+          axiosInstance.get("/mahasiswa"),
+          axiosInstance.get("/dosen"),
+          axiosInstance.get("/schedules"),
+          axiosInstance.get("/bookings"),
+        ]);
+
+        setUsers(resUsers.data || []);
+        setStudents(resStudents.data || []);
+        setLecturers(resLecturers.data || []);
+        setSchedules(resSchedules.data || []);
+        setBookings(resBookings.data || []);
+
+      } catch (error) {
+        console.error("Failed to fetch data from backend:", error);
+        localStorage.removeItem("token");
+        setIsAuthenticated(false);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("token");
+    setCurrentUser(null);
+    setCurrentDosen(null);
+    setIsAuthenticated(false);
+    window.location.href = "/login";
   };
-  const currentDosen =
-    { ...currentDosenSeed, ...(lecturers.find((lecturer) => lecturer.id === currentDosenSeed.id) || {}) };
 
-  const addBooking = ({
+  const addBooking = async ({
     student_id = currentUser.id,
     lecturer_id,
     schedule_id,
@@ -168,62 +127,83 @@ export function AppProvider({ children }) {
     catatan,
     booking_time,
   }) => {
-    const student = students.find((item) => item.id === Number(student_id));
+    const student = students.find((item) => item.id === Number(student_id)) || currentUser;
     const schedule = schedules.find((item) => item.id === Number(schedule_id));
 
-    const booking = {
-      id: nextBookingId(bookings),
+    const payload = {
       student_id: Number(student_id),
       lecturer_id: Number(lecturer_id),
-      schedule_id: schedule ? schedule.id : null,
+      schedule_id: schedule ? schedule.id : 0,
       topic,
       thesis_status,
-      priority_score: calculatePriorityScore(student, thesis_status),
       status: "Menunggu Konfirmasi",
       booking_time: booking_time || formatBookingTimeFromSchedule(schedule),
       catatan: catatan || "Tidak ada catatan tambahan.",
-      catatanDosen: "",
-      location: "Google Meet",
-      created_at: new Date().toISOString(),
+      catatan_dosen: "",
+      location: "Google Meet"
     };
 
-    setBookings((prev) => [booking, ...prev]);
-    return booking;
+    try {
+      const res = await axiosInstance.post("/bookings", payload);
+      setBookings((prev) => [res.data, ...prev]);
+      return res.data;
+    } catch (error) {
+      console.error("Error creating booking:", error);
+      throw error;
+    }
   };
 
-  const updateBookingStatus = (bookingId, status, updates = {}) => {
+  const updateBookingStatus = async (bookingId, status, updates = {}) => {
     if (!BOOKING_STATUSES.includes(status)) {
       throw new Error(`Status booking tidak valid: ${status}`);
     }
 
-    setBookings((prev) =>
-      prev.map((booking) =>
-        Number(booking.id) === Number(bookingId)
-          ? {
-              ...booking,
-              ...updates,
-              status,
-              updated_at: new Date().toISOString(),
-            }
-          : booking
-      )
-    );
+    try {
+      const payload = { 
+        status, 
+        catatan_dosen: updates.catatanDosen || "", 
+        location: updates.location || "" 
+      };
+      await axiosInstance.put(`/bookings/${bookingId}/status`, payload);
+
+      setBookings((prev) =>
+        prev.map((booking) =>
+          Number(booking.id) === Number(bookingId)
+            ? {
+                ...booking,
+                ...updates,
+                status,
+              }
+            : booking
+        )
+      );
+    } catch (error) {
+      console.error("Error updating booking status:", error);
+      throw error;
+    }
+  };
+
+  const updateSchedules = async (newSchedules) => {
+    try {
+      await axiosInstance.post("/schedules", newSchedules);
+      const res = await axiosInstance.get("/schedules");
+      setSchedules(res.data || []);
+    } catch (error) {
+      console.error("Error updating schedules:", error);
+      throw error;
+    }
   };
 
   const updateCurrentProfile = (updates, role = "mahasiswa") => {
+    // Note: To fully implement this, you'd add a PUT /api/profile endpoint in Go.
+    // For now we update the local React state.
     if (role === "dosen") {
       setLecturers((prev) =>
         prev.map((lecturer) =>
           lecturer.id === currentDosen.id ? { ...lecturer, ...updates } : lecturer
         )
       );
-      setUsers((prev) =>
-        prev.map((user) =>
-          user.role === "dosen" && user.lecturer_id === currentDosen.id
-            ? { ...user, ...updates }
-            : user
-        )
-      );
+      setCurrentDosen(prev => ({ ...prev, ...updates }));
       return;
     }
 
@@ -232,13 +212,7 @@ export function AppProvider({ children }) {
         student.id === currentUser.id ? { ...student, ...updates } : student
       )
     );
-    setUsers((prev) =>
-      prev.map((user) =>
-        user.role === "mahasiswa" && user.student_id === currentUser.id
-          ? { ...user, ...updates }
-          : user
-      )
-    );
+    setCurrentUser(prev => ({ ...prev, ...updates }));
   };
 
   const value = useMemo(
@@ -250,12 +224,23 @@ export function AppProvider({ children }) {
       bookings,
       currentUser,
       currentDosen,
+      isAuthenticated,
       addBooking,
       updateBookingStatus,
+      updateSchedules,
       updateCurrentProfile,
+      logout,
     }),
-    [users, students, lecturers, schedules, bookings, currentUser, currentDosen]
+    [users, students, lecturers, schedules, bookings, currentUser, currentDosen, isAuthenticated]
   );
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f7f5ef]">
+        <div className="text-xl text-[#405a5c] font-semibold">Memuat Data Server...</div>
+      </div>
+    );
+  }
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

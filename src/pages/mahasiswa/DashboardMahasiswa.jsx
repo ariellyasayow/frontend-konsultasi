@@ -15,7 +15,11 @@ export default function DashboardMahasiswa() {
   const bookingMendatang = bookings.find(
     b => b.student_id === currentUser.id && b.status === "Disetujui"
   );
+  const bookingDitolak = bookings.find(
+    b => b.student_id === currentUser.id && b.status === "Ditolak" && b.conflict_message
+  );
   const dosenMenunggu = bookingMenunggu ? lecturers.find(l => l.id === bookingMenunggu.lecturer_id) : null;
+  const dosenPenolak = bookingDitolak ? lecturers.find(l => l.id === bookingDitolak.lecturer_id) : null;
   const totalSesiSelesai = bookings.filter(
     b => b.student_id === currentUser.id && b.status === "Selesai"
   ).length;
@@ -24,24 +28,24 @@ export default function DashboardMahasiswa() {
   ).length;
   const roadmapSteps = [
     {
-      title: "Pencarian Topik",
+      title: "Pra-Penelitian",
       range: "0-24%",
-      message: "Bangun fondasi riset yang kuat dengan memperjelas masalah dan ruang lingkup topik.",
+      message: "Fokus pada pencarian literatur dan penentuan rumusan masalah yang kuat.",
     },
     {
       title: "Tahap Proposal",
       range: "25-49%",
-      message: "Sedikit lagi menuju Sidang Proposal! Tetap semangat merevisi Bab 1-3.",
+      message: "Sedikit lagi menuju Sidang Proposal! Selesaikan Bab 1-3 dan kumpulkan draf.",
     },
     {
-      title: "Penelitian & Validasi",
+      title: "Validasi & Data",
       range: "50-79%",
-      message: "Anda sudah masuk fase inti. Fokus pada validasi data, instrumen, dan catatan bimbingan.",
+      message: "Fase inti: kumpulkan data lapangan dan validasi instrumen dengan pembimbing.",
     },
     {
-      title: "Siap Sidang",
+      title: "Finalisasi",
       range: "80-100%",
-      message: "Finalisasi dokumen dan siapkan argumen terbaik untuk sidang akhir.",
+      message: "Tinjauan akhir laporan dan persiapan administrasi untuk sidang tugas akhir.",
     },
   ];
   const activeStepIndex =
@@ -122,14 +126,38 @@ export default function DashboardMahasiswa() {
           </ol>
         </div>
 
-        <div className="mt-6 rounded-xl bg-[#f0efe6]/70 border border-[#c3c1af]/40 p-4">
-          <p className="text-sm font-semibold text-[#405a5c] leading-relaxed">
-            {roadmapSteps[activeStepIndex].message}
-          </p>
+        <div className="mt-8 flex items-start gap-4 p-5 bg-white border border-[#c3c1af]/40 rounded-2xl shadow-sm">
+          <div className="w-10 h-10 rounded-full bg-[#f0efe6] flex items-center justify-center shrink-0">
+            <svg className="w-5 h-5 text-[#5f7e7b]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          </div>
+          <div className="pt-0.5">
+            <p className="text-[10px] font-bold text-[#5f7e7b] uppercase tracking-widest mb-1">Status Saat Ini</p>
+            <p className="text-sm font-bold text-[#405a5c] leading-relaxed">
+              {roadmapSteps[activeStepIndex].message}
+            </p>
+          </div>
         </div>
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12">
+        {/* KARTU NOTIFIKASI PENOLAKAN (Fase 2) */}
+        {bookingDitolak && (
+          <div className="lg:col-span-3 bg-red-50 border border-red-200 rounded-2xl p-6 flex items-start gap-4 animate-fade-in-up">
+            <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center text-red-600 shrink-0">
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            </div>
+            <div>
+              <h3 className="font-bold text-red-800 text-lg mb-1">Pengajuan Ditolak oleh {dosenPenolak?.name}</h3>
+              <p className="text-red-700 text-sm font-medium leading-relaxed">
+                {bookingDitolak.conflict_message}
+              </p>
+              <Link to="/mahasiswa/booking" className="inline-block mt-3 text-red-800 font-bold text-xs uppercase tracking-widest hover:underline">
+                Ajukan ke Dosen Lain →
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* KARTU 1: Menunggu Konfirmasi */}
         {bookingMenunggu ? (
           <Link to="/mahasiswa/status" className="lg:col-span-2 bg-white rounded-2xl p-8 border border-[#c3c1af]/40 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 block group">
@@ -137,7 +165,7 @@ export default function DashboardMahasiswa() {
               ⏳ {bookingMenunggu.status}
             </span>
             <h2 className="text-2xl font-bold text-[#405a5c] mb-3 group-hover:text-[#5f7e7b] transition-colors">
-              Menunggu konfirmasi dari {dosenMenunggu?.name.split(" ")[2] || "Dosen"}
+              Menunggu konfirmasi dari {dosenMenunggu?.name || "Dosen Pembimbing"}
             </h2>
             <p className="text-sm font-medium text-[#405a5c]/75 mb-8 max-w-xl leading-relaxed">
               Topik: "{bookingMenunggu.topic}"
@@ -207,7 +235,7 @@ export default function DashboardMahasiswa() {
 
       <div className={viewMode === "grid" ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-6" : "grid grid-cols-1 gap-4 pt-6"}>
         {lecturers.map((dosen) => (
-          <CardDosen key={dosen.id} dosen={{ ...dosen, nama: dosen.name, fakultas: currentUser.major, keahlian: [dosen.specialization] }} />
+          <CardDosen key={dosen.id} dosen={{ ...dosen, nama: dosen.name, fakultas: dosen.department || "Fakultas Ilmu Komputer", keahlian: [dosen.specialization] }} />
         ))}
       </div>
 

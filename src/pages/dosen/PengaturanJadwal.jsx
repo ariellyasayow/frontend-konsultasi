@@ -1,10 +1,14 @@
 import React, { useState } from "react";
+import { useAppContext } from "../../context/AppContext";
 
 export default function PengaturanJadwal() {
-  // State untuk interaktivitas UI (Pemanis saat demo)
+  const { currentDosen, updateSchedules } = useAppContext();
+  
+  // State untuk interaktivitas UI
   const [activeDays, setActiveDays] = useState(["Selasa", "Rabu", "Jumat"]);
   const [activeSlots, setActiveSlots] = useState(["09:00", "14:00", "15:45"]);
   const [waktuJeda, setWaktuJeda] = useState(15);
+  const [loading, setLoading] = useState(false);
 
   const toggleDay = (day) => {
     setActiveDays(prev => 
@@ -16,6 +20,35 @@ export default function PengaturanJadwal() {
     setActiveSlots(prev => 
       prev.includes(slot) ? prev.filter(s => s !== slot) : [...prev, slot]
     );
+  };
+
+  const handleSave = async () => {
+    setLoading(true);
+    const newSchedules = [];
+    
+    // Map active days and slots to backend model
+    activeDays.forEach(day => {
+      activeSlots.forEach(slotTime => {
+        newSchedules.push({
+          lecturer_id: currentDosen.id,
+          day: day,
+          start_time: slotTime + ":00",
+          end_time: "17:00:00", // Default end time
+          location_type: "Online",
+          is_available: true,
+          quota_limit: 1
+        });
+      });
+    });
+
+    try {
+      await updateSchedules(newSchedules);
+      alert("Jadwal berhasil diperbarui!");
+    } catch (err) {
+      alert("Gagal memperbarui jadwal.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const days = [
@@ -194,8 +227,12 @@ export default function PengaturanJadwal() {
               <span className="text-2xl font-black text-white">{activeDays.length * activeSlots.length}</span>
             </div>
 
-            <button className="w-full py-3.5 bg-white hover:bg-[#f0efe6] text-[#405a5c] text-sm font-extrabold rounded-xl transition-colors shadow-sm">
-              Perbarui Jadwal
+            <button 
+              onClick={handleSave}
+              disabled={loading}
+              className={`w-full py-3.5 ${loading ? 'bg-gray-400' : 'bg-white hover:bg-[#f0efe6]'} text-[#405a5c] text-sm font-extrabold rounded-xl transition-colors shadow-sm`}
+            >
+              {loading ? "Menyimpan..." : "Perbarui Jadwal"}
             </button>
           </div>
 
