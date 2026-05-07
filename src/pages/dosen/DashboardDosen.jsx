@@ -3,7 +3,7 @@ import CardAntrean from "../../components/CardAntrean";
 import { useAppContext } from "../../context/AppContext";
 
 export default function DashboardDosen() {
-  const { bookings, students, lecturers, currentDosen } = useAppContext();
+  const { bookings, students, lecturers, currentDosen, updateBookingStatus } = useAppContext();
   const [visibleLimit, setVisibleLimit] = useState(4);
 
   // LOGIKA: Filter bimbingan yang masuk ke dosen ini & statusnya masih menunggu
@@ -23,6 +23,29 @@ export default function DashboardDosen() {
     .sort((a, b) => b.priority_score - a.priority_score); // Urutkan dari skor tertinggi
   const antreanTampil = antreanMahasiswa.slice(0, visibleLimit);
   const semuaAntreanTampil = visibleLimit >= antreanMahasiswa.length;
+  const sesiDisetujui = bookings
+    .filter(b => b.lecturer_id === currentDosen.id && b.status === "Disetujui")
+    .map(booking => {
+      const mhs = students.find(s => s.id === booking.student_id);
+      return {
+        ...booking,
+        nama: mhs?.name || "Anonim",
+        program: mhs ? `Semester ${mhs.semester} - ${mhs.major}` : "Mahasiswa",
+      };
+    });
+
+  const handleSelesaikan = async (bookingId) => {
+    if (!window.confirm("Tandai sesi bimbingan ini sebagai selesai?")) return;
+
+    try {
+      await updateBookingStatus(bookingId, "Selesai", {
+        catatanDosen: "Sesi bimbingan telah selesai dan tervalidasi digital.",
+      });
+      alert("✅ Sesi berhasil ditandai selesai dan masuk ke riwayat.");
+    } catch (error) {
+      alert(error.message || "Gagal menyelesaikan sesi.");
+    }
+  };
 
   return (
     <div className="w-full max-w-6xl mx-auto font-sans pb-12 p-8 lg:p-12">
@@ -39,6 +62,57 @@ export default function DashboardDosen() {
           <p className="text-2xl font-black text-[#405a5c]">{antreanMahasiswa.length} Mahasiswa</p>
         </div>
       </div>
+
+      {sesiDisetujui.length > 0 && (
+        <section className="mb-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
+            <div>
+              <p className="text-xs font-bold text-[#5f7e7b] tracking-widest uppercase mb-1">Jadwal Aktif</p>
+              <h2 className="text-2xl font-extrabold text-[#405a5c]">Sesi Disetujui</h2>
+            </div>
+            <p className="text-sm font-bold text-[#405a5c]/60">{sesiDisetujui.length} sesi menunggu validasi selesai</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {sesiDisetujui.map((booking) => (
+              <article key={booking.id} className="bg-white rounded-2xl p-6 border border-[#c3c1af]/40 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div>
+                    <p className="text-[10px] font-bold text-[#5f7e7b] uppercase tracking-widest mb-1">Disetujui</p>
+                    <h3 className="font-black text-[#405a5c] leading-tight">{booking.nama}</h3>
+                    <p className="text-xs font-medium text-[#405a5c]/60 mt-1">{booking.program}</p>
+                  </div>
+                  <span className="px-2.5 py-1 bg-[#5f7e7b]/15 text-[#405a5c] rounded-full text-[10px] font-extrabold uppercase">
+                    {booking.thesis_status}
+                  </span>
+                </div>
+
+                <p className="text-sm font-bold text-[#405a5c] mb-2">{booking.topic}</p>
+                <p className="text-xs text-[#405a5c]/60 mb-5">
+                  {new Date(booking.booking_time).toLocaleDateString("id-ID", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}{" "}
+                  •{" "}
+                  {new Date(booking.booking_time).toLocaleTimeString("id-ID", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}{" "}
+                  WITA
+                </p>
+
+                <button
+                  onClick={() => handleSelesaikan(booking.id)}
+                  className="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all"
+                >
+                  Tandai Selesai
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="space-y-4 mb-8">
         {antreanMahasiswa.length > 0 ? (

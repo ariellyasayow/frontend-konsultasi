@@ -1,9 +1,11 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAppContext } from "../context/AppContext";
 
 export default function SidebarMahasiswa() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { logout } = useAppContext();
 
   const menuItems = [
     { 
@@ -25,7 +27,8 @@ export default function SidebarMahasiswa() {
 
   const handleLogout = () => {
     if (window.confirm("Apakah Anda yakin ingin keluar dari sesi ini?")) {
-      navigate("/");
+      logout();
+      navigate("/login");
     }
   };
 

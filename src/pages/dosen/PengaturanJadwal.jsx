@@ -1,14 +1,43 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 
 export default function PengaturanJadwal() {
-  const { currentDosen, updateSchedules } = useAppContext();
+  const { currentDosen, schedules, updateSchedules } = useAppContext();
   
   // State untuk interaktivitas UI
-  const [activeDays, setActiveDays] = useState(["Selasa", "Rabu", "Jumat"]);
-  const [activeSlots, setActiveSlots] = useState(["09:00", "14:00", "15:45"]);
+  const [activeDays, setActiveDays] = useState([]);
+  const [activeSlots, setActiveSlots] = useState([]);
   const [waktuJeda, setWaktuJeda] = useState(15);
   const [loading, setLoading] = useState(false);
+  const slotEndTimes = {
+    "09:00": "10:30",
+    "10:00": "12:00",
+    "10:45": "12:15",
+    "14:00": "15:30",
+    "15:45": "17:15",
+  };
+
+  const activeDosenSchedules = useMemo(
+    () =>
+      schedules.filter(
+        (schedule) =>
+          schedule.lecturer_id === currentDosen.id && schedule.schedule_is_active
+      ),
+    [currentDosen.id, schedules]
+  );
+
+  useEffect(() => {
+    if (activeDosenSchedules.length === 0) {
+      setActiveDays([]);
+      setActiveSlots([]);
+      return;
+    }
+
+    setActiveDays([...new Set(activeDosenSchedules.map((schedule) => schedule.day))]);
+    setActiveSlots([
+      ...new Set(activeDosenSchedules.map((schedule) => schedule.start_time)),
+    ]);
+  }, [activeDosenSchedules]);
 
   const toggleDay = (day) => {
     setActiveDays(prev => 
@@ -32,9 +61,10 @@ export default function PengaturanJadwal() {
         newSchedules.push({
           lecturer_id: currentDosen.id,
           day: day,
-          start_time: slotTime + ":00",
-          end_time: "17:00:00", // Default end time
+          start_time: slotTime,
+          end_time: slotEndTimes[slotTime] || "17:00",
           location_type: "Online",
+          location_detail: "Google Meet",
           is_available: true,
           quota_limit: 1
         });
@@ -43,7 +73,7 @@ export default function PengaturanJadwal() {
 
     try {
       await updateSchedules(newSchedules);
-      alert("Jadwal berhasil diperbarui!");
+      alert("✅ Jadwal ketersediaan berhasil diperbarui!");
     } catch (err) {
       alert("Gagal memperbarui jadwal.");
     } finally {
@@ -146,6 +176,15 @@ export default function PengaturanJadwal() {
                 {/* Slot Pagi 2 */}
                 <label className="flex items-center justify-between bg-white p-4 rounded-2xl border border-gray-100 shadow-sm cursor-pointer hover:border-gray-300 transition-all">
                   <div className="flex items-center gap-4">
+                    <span className="text-lg font-black text-[#405a5c]">10:00</span>
+                    <span className="text-xs font-semibold text-gray-500">10:00 AM - 12:00 PM</span>
+                  </div>
+                  <input type="checkbox" checked={activeSlots.includes("10:00")} onChange={() => toggleSlot("10:00")} className="w-5 h-5 text-[#405a5c] rounded bg-[#f0efe6] border-[#c3c1af] focus:ring-[#5f7e7b] cursor-pointer" />
+                </label>
+
+                {/* Slot Pagi 3 */}
+                <label className="flex items-center justify-between bg-white p-4 rounded-2xl border border-gray-100 shadow-sm cursor-pointer hover:border-gray-300 transition-all">
+                  <div className="flex items-center gap-4">
                     <span className="text-lg font-black text-[#405a5c]">10:45</span>
                     <span className="text-xs font-semibold text-gray-500">10:45 AM - 12:15 PM</span>
                   </div>
@@ -230,7 +269,7 @@ export default function PengaturanJadwal() {
             <button 
               onClick={handleSave}
               disabled={loading}
-              className={`w-full py-3.5 ${loading ? 'bg-gray-400' : 'bg-white hover:bg-[#f0efe6]'} text-[#405a5c] text-sm font-extrabold rounded-xl transition-colors shadow-sm`}
+              className={`w-full py-3.5 ${loading ? 'bg-gray-400' : 'bg-orange-600 hover:bg-orange-700'} text-white text-sm font-extrabold rounded-xl transition-all shadow-md hover:shadow-lg disabled:cursor-not-allowed`}
             >
               {loading ? "Menyimpan..." : "Perbarui Jadwal"}
             </button>

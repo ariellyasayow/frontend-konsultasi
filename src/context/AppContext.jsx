@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import axiosInstance from "../api/axiosInstance";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "../../convex/_generated/api";
 
 export const BOOKING_STATUSES = [
   "Menunggu Konfirmasi",
@@ -11,208 +12,296 @@ export const BOOKING_STATUSES = [
 
 const AppContext = createContext(null);
 
-const formatBookingTimeFromSchedule = (schedule) => {
-  if (!schedule) return new Date().toISOString();
+const STORAGE_USER_ID = "convexUserId";
 
-  const dayIndex = {
-    Minggu: 0,
-    Senin: 1,
-    Selasa: 2,
-    Rabu: 3,
-    Kamis: 4,
-    Jumat: 5,
-    Sabtu: 6,
-  };
+const normalizeUser = (user) =>
+  user
+    ? {
+        ...user,
+        id: user._id,
+        avatar_url: user.avatarUrl,
+        is_active: user.isActive,
+        last_login_at: user.lastLoginAt,
+      }
+    : null;
 
-  const targetDay = dayIndex[schedule.day] ?? new Date().getDay();
-  const date = new Date();
-  const diff = (targetDay + 7 - date.getDay()) % 7 || 7;
-  date.setDate(date.getDate() + diff);
+const normalizeStudent = (student, override = {}) =>
+  student
+    ? {
+        ...student,
+        ...override,
+        id: student._id,
+        user_id: student.userId,
+        thesis_title: student.thesisTitle,
+        thesis_status: student.thesisStatus,
+        current_advisor_id: student.currentAdvisorId,
+        phone_number: student.phoneNumber,
+        notification_email_enabled:
+          override.notification_email_enabled ?? student.notificationEmailEnabled,
+        notification_whatsapp_enabled:
+          override.notification_whatsapp_enabled ?? student.notificationWhatsappEnabled,
+      }
+    : null;
 
-  const [hour, minute] = schedule.start_time.split(":").map(Number);
-  date.setHours(hour, minute, 0, 0);
+const normalizeLecturer = (lecturer, override = {}) =>
+  lecturer
+    ? {
+        ...lecturer,
+        ...override,
+        id: lecturer._id,
+        user_id: lecturer.userId,
+        inisial: lecturer.initial,
+        initial: lecturer.initial,
+        color: lecturer.colorToken || "bg-[#405a5c]",
+        color_token: lecturer.colorToken,
+        max_quota_per_day: lecturer.maxQuotaPerDay,
+        max_quota_per_week: lecturer.maxQuotaPerWeek,
+        is_available: lecturer.isAvailable,
+      }
+    : null;
 
-  return date.toISOString();
-};
+const normalizeSchedule = (schedule) =>
+  schedule
+    ? {
+        ...schedule,
+        id: schedule._id,
+        lecturer_id: schedule.lecturerId,
+        start_time: schedule.startTime,
+        end_time: schedule.endTime,
+        location_type: schedule.locationType,
+        location_detail: schedule.locationDetail,
+        quota_limit: schedule.quotaLimit,
+        current_quota_used: schedule.currentQuotaUsed,
+        schedule_is_active: schedule.isAvailable,
+        is_full: schedule.currentQuotaUsed >= schedule.quotaLimit,
+        is_available:
+          schedule.isAvailable && schedule.currentQuotaUsed < schedule.quotaLimit,
+      }
+    : null;
 
-const calculatePriorityScore = (student, thesisStatus) => {
-  const baseByStage = {
-    "Tahap Proposal": 70,
-    "Validasi Instrumen": 84,
-    "Finalisasi Laporan": 92,
-    "Tinjauan Pustaka": 62,
-    "Butuh Tindakan": 96,
-  };
+const normalizeBooking = (booking) =>
+  booking
+    ? {
+        ...booking,
+        id: booking._id,
+        student_id: booking.studentId,
+        lecturer_id: booking.lecturerId,
+        schedule_id: booking.scheduleId,
+        thesis_status: booking.thesisStatus,
+        catatan_dosen: booking.catatanDosen,
+        catatanDosen: booking.catatanDosen,
+        priority_score: booking.priorityScore,
+        booking_time: booking.bookingTime,
+        has_conflict: booking.hasConflict,
+        conflict_type: booking.conflictType,
+        conflict_message: booking.conflictMessage,
+        submitted_at: booking.submittedAt,
+        reviewed_at: booking.reviewedAt,
+        completed_at: booking.completedAt,
+        cancelled_at: booking.cancelledAt,
+      }
+    : null;
 
-  const base = baseByStage[thesisStatus] || 65;
-  const semesterBoost = Math.max(0, (student?.semester || 0) - 7) * 4;
-  const progressBoost = (student?.progress || 0) < 50 ? 6 : 0;
-
-  return Math.min(100, base + semesterBoost + progressBoost);
-};
+const toClock = (value) => String(value || "").slice(0, 5);
 
 export function AppProvider({ children }) {
-  const [users, setUsers] = useState([]);
-  const [students, setStudents] = useState([]);
-  const [lecturers, setLecturers] = useState([]);
-  const [schedules, setSchedules] = useState([]);
-  const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [sessionUserId, setSessionUserId] = useState(() => {
+    if (typeof window === "undefined") return null;
+    return localStorage.getItem(STORAGE_USER_ID);
+  });
+  const [profileOverrides, setProfileOverrides] = useState({});
 
-  const [currentUser, setCurrentUser] = useState(null);
-  const [currentDosen, setCurrentDosen] = useState(null);
+  const seedDemoData = useMutation(api.seed.seedDemoData);
+  const loginDemo = useMutation(api.auth.loginDemo);
+  const createBooking = useMutation(api.bookings.create);
+  const updateStatus = useMutation(api.bookings.updateStatus);
+  const updateLecturerSchedules = useMutation(api.schedules.updateForLecturer);
+  const updateProfileMutation = useMutation(api.profiles.updateCurrentProfile);
 
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const me = useQuery(
+    api.auth.meByUserId,
+    sessionUserId ? { userId: sessionUserId } : "skip"
+  );
+  const usersRaw = useQuery(api.catalog.listUsers, {});
+  const studentsRaw = useQuery(api.catalog.listStudents, {});
+  const lecturersRaw = useQuery(api.catalog.listLecturers, {});
+  const schedulesRaw = useQuery(api.schedules.list, {});
+  const bookingsRaw = useQuery(
+    api.bookings.listForActor,
+    sessionUserId ? { actorUserId: sessionUserId } : "skip"
+  );
 
   useEffect(() => {
-    const fetchData = async () => {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        setLoading(false);
-        return;
-      }
+    if (sessionUserId && me === null) {
+      localStorage.removeItem(STORAGE_USER_ID);
+      localStorage.removeItem("token");
+      setSessionUserId(null);
+    }
+  }, [me, sessionUserId]);
 
-      try {
-        // Cek JWT validasi dan dapatkan data user yang login
-        const resMe = await axiosInstance.get("/auth/me");
-        const userData = resMe.data;
+  const users = useMemo(() => (usersRaw || []).map(normalizeUser), [usersRaw]);
 
-        if (userData.user.role === "mahasiswa") {
-          setCurrentUser(userData.mahasiswa);
-        } else if (userData.user.role === "dosen") {
-          setCurrentDosen(userData.dosen);
-        }
-        setIsAuthenticated(true);
+  const students = useMemo(
+    () =>
+      (studentsRaw || []).map((student) =>
+        normalizeStudent(student, profileOverrides[student._id])
+      ),
+    [profileOverrides, studentsRaw]
+  );
 
-        // Fetch data aplikasi
-        const [resUsers, resStudents, resLecturers, resSchedules, resBookings] = await Promise.all([
-          axiosInstance.get("/users"),
-          axiosInstance.get("/mahasiswa"),
-          axiosInstance.get("/dosen"),
-          axiosInstance.get("/schedules"),
-          axiosInstance.get("/bookings"),
-        ]);
+  const lecturers = useMemo(
+    () =>
+      (lecturersRaw || []).map((lecturer) =>
+        normalizeLecturer(lecturer, profileOverrides[lecturer._id])
+      ),
+    [lecturersRaw, profileOverrides]
+  );
 
-        setUsers(resUsers.data || []);
-        setStudents(resStudents.data || []);
-        setLecturers(resLecturers.data || []);
-        setSchedules(resSchedules.data || []);
-        setBookings(resBookings.data || []);
+  const schedules = useMemo(
+    () => (schedulesRaw || []).map(normalizeSchedule),
+    [schedulesRaw]
+  );
 
-      } catch (error) {
-        console.error("Failed to fetch data from backend:", error);
-        localStorage.removeItem("token");
-        setIsAuthenticated(false);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+  const bookings = useMemo(
+    () => (bookingsRaw || []).map(normalizeBooking),
+    [bookingsRaw]
+  );
+
+  const currentUser = useMemo(
+    () =>
+      me?.mahasiswa
+        ? normalizeStudent(me.mahasiswa, profileOverrides[me.mahasiswa._id])
+        : null,
+    [me, profileOverrides]
+  );
+
+  const currentDosen = useMemo(
+    () =>
+      me?.dosen ? normalizeLecturer(me.dosen, profileOverrides[me.dosen._id]) : null,
+    [me, profileOverrides]
+  );
+
+  const currentAuthUser = useMemo(() => normalizeUser(me?.user), [me]);
+  const isAuthenticated = Boolean(sessionUserId && currentAuthUser);
+  const loading =
+    Boolean(sessionUserId) &&
+    (me === undefined ||
+      usersRaw === undefined ||
+      studentsRaw === undefined ||
+      lecturersRaw === undefined ||
+      schedulesRaw === undefined ||
+      bookingsRaw === undefined);
+
+  const login = async ({ email, password, expectedRole }) => {
+    await seedDemoData();
+    const result = await loginDemo({ email, password });
+
+    if (expectedRole && result.user.role !== expectedRole) {
+      throw new Error(`Akun ini terdaftar sebagai ${result.user.role}.`);
+    }
+
+    localStorage.setItem(STORAGE_USER_ID, result.user._id);
+    localStorage.removeItem("token");
+    setSessionUserId(result.user._id);
+    return result;
+  };
 
   const logout = () => {
+    localStorage.removeItem(STORAGE_USER_ID);
     localStorage.removeItem("token");
-    setCurrentUser(null);
-    setCurrentDosen(null);
-    setIsAuthenticated(false);
-    window.location.href = "/login";
+    setSessionUserId(null);
+    setProfileOverrides({});
   };
 
   const addBooking = async ({
-    student_id = currentUser.id,
+    student_id = currentUser?.id,
     lecturer_id,
     schedule_id,
     topic,
     thesis_status,
     catatan,
-    booking_time,
   }) => {
-    const student = students.find((item) => item.id === Number(student_id)) || currentUser;
-    const schedule = schedules.find((item) => item.id === Number(schedule_id));
-
-    const payload = {
-      student_id: Number(student_id),
-      lecturer_id: Number(lecturer_id),
-      schedule_id: schedule ? schedule.id : 0,
-      topic,
-      thesis_status,
-      status: "Menunggu Konfirmasi",
-      booking_time: booking_time || formatBookingTimeFromSchedule(schedule),
-      catatan: catatan || "Tidak ada catatan tambahan.",
-      catatan_dosen: "",
-      location: "Google Meet"
-    };
-
-    try {
-      const res = await axiosInstance.post("/bookings", payload);
-      setBookings((prev) => [res.data, ...prev]);
-      return res.data;
-    } catch (error) {
-      console.error("Error creating booking:", error);
-      throw error;
+    if (!sessionUserId || !student_id) {
+      throw new Error("Sesi mahasiswa tidak ditemukan. Silakan login ulang.");
     }
+
+    const created = await createBooking({
+      actorUserId: sessionUserId,
+      lecturerId: lecturer_id,
+      scheduleId: schedule_id,
+      topic,
+      thesisStatus: thesis_status,
+      catatan: catatan || "Tidak ada catatan tambahan.",
+    });
+
+    return normalizeBooking(created);
   };
 
   const updateBookingStatus = async (bookingId, status, updates = {}) => {
+    if (!sessionUserId) {
+      throw new Error("Sesi pengguna tidak ditemukan. Silakan login ulang.");
+    }
     if (!BOOKING_STATUSES.includes(status)) {
       throw new Error(`Status booking tidak valid: ${status}`);
     }
 
-    try {
-      const payload = { 
-        status, 
-        catatan_dosen: updates.catatanDosen || "", 
-        location: updates.location || "" 
-      };
-      await axiosInstance.put(`/bookings/${bookingId}/status`, payload);
+    const updated = await updateStatus({
+      actorUserId: sessionUserId,
+      bookingId,
+      status,
+      catatanDosen: updates.catatanDosen || updates.catatan_dosen || "",
+      location: updates.location,
+    });
 
-      setBookings((prev) =>
-        prev.map((booking) =>
-          Number(booking.id) === Number(bookingId)
-            ? {
-                ...booking,
-                ...updates,
-                status,
-              }
-            : booking
-        )
-      );
-    } catch (error) {
-      console.error("Error updating booking status:", error);
-      throw error;
-    }
+    return normalizeBooking(updated);
   };
 
   const updateSchedules = async (newSchedules) => {
-    try {
-      await axiosInstance.post("/schedules", newSchedules);
-      const res = await axiosInstance.get("/schedules");
-      setSchedules(res.data || []);
-    } catch (error) {
-      console.error("Error updating schedules:", error);
-      throw error;
+    if (!sessionUserId) {
+      throw new Error("Sesi dosen tidak ditemukan. Silakan login ulang.");
     }
+
+    return await updateLecturerSchedules({
+      actorUserId: sessionUserId,
+      schedules: newSchedules.map((schedule) => ({
+        day: schedule.day,
+        startTime: toClock(schedule.start_time || schedule.startTime),
+        endTime: toClock(schedule.end_time || schedule.endTime),
+        timezone: schedule.timezone || "Asia/Makassar",
+        locationType: schedule.location_type || schedule.locationType || "Online",
+        locationDetail:
+          schedule.location_detail || schedule.locationDetail || "Google Meet",
+        isAvailable: schedule.is_available ?? schedule.isAvailable ?? true,
+        quotaLimit: schedule.quota_limit || schedule.quotaLimit || 1,
+      })),
+    });
   };
 
-  const updateCurrentProfile = (updates, role = "mahasiswa") => {
-    // Note: To fully implement this, you'd add a PUT /api/profile endpoint in Go.
-    // For now we update the local React state.
-    if (role === "dosen") {
-      setLecturers((prev) =>
-        prev.map((lecturer) =>
-          lecturer.id === currentDosen.id ? { ...lecturer, ...updates } : lecturer
-        )
-      );
-      setCurrentDosen(prev => ({ ...prev, ...updates }));
-      return;
+  const updateCurrentProfile = async (updates, role = "mahasiswa") => {
+    if (!sessionUserId) {
+      throw new Error("Sesi pengguna tidak ditemukan. Silakan login ulang.");
     }
 
-    setStudents((prev) =>
-      prev.map((student) =>
-        student.id === currentUser.id ? { ...student, ...updates } : student
-      )
-    );
-    setCurrentUser(prev => ({ ...prev, ...updates }));
+    const targetProfile = role === "dosen" ? currentDosen : currentUser;
+    if (!targetProfile) {
+      throw new Error("Profil pengguna tidak ditemukan.");
+    }
+
+    setProfileOverrides((prev) => ({
+      ...prev,
+      [targetProfile.id]: {
+        ...prev[targetProfile.id],
+        ...updates,
+      },
+    }));
+
+    await updateProfileMutation({
+      actorUserId: sessionUserId,
+      name: updates.name ?? targetProfile.name,
+      email: updates.email ?? targetProfile.email,
+      notificationEmailEnabled: updates.notificationEmailEnabled,
+      notificationWhatsappEnabled: updates.notificationWhatsappEnabled,
+    });
   };
 
   const value = useMemo(
@@ -224,20 +313,33 @@ export function AppProvider({ children }) {
       bookings,
       currentUser,
       currentDosen,
+      currentAuthUser,
       isAuthenticated,
+      login,
+      logout,
       addBooking,
       updateBookingStatus,
       updateSchedules,
       updateCurrentProfile,
-      logout,
     }),
-    [users, students, lecturers, schedules, bookings, currentUser, currentDosen, isAuthenticated]
+    [
+      sessionUserId,
+      users,
+      students,
+      lecturers,
+      schedules,
+      bookings,
+      currentUser,
+      currentDosen,
+      currentAuthUser,
+      isAuthenticated,
+    ]
   );
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f7f5ef]">
-        <div className="text-xl text-[#405a5c] font-semibold">Memuat Data Server...</div>
+      <div className="min-h-screen flex items-center justify-center bg-[#f0efe6]">
+        <div className="text-xl text-[#405a5c] font-semibold">Memuat Data Convex...</div>
       </div>
     );
   }

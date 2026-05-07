@@ -21,7 +21,25 @@ import DashboardDosen from "./pages/dosen/DashboardDosen";
 import DetailPengajuan from "./pages/dosen/DetailPengajuan";
 import PengaturanJadwal from "./pages/dosen/PengaturanJadwal";
 import RiwayatDosen from "./pages/dosen/RiwayatDosen";
-import { AppProvider } from "./context/AppContext";
+import { AppProvider, useAppContext } from "./context/AppContext";
+
+function ProtectedRole({ role, children }) {
+  const { isAuthenticated, currentUser, currentDosen } = useAppContext();
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (role === "mahasiswa" && !currentUser) {
+    return <Navigate to="/dosen/dashboard" replace />;
+  }
+
+  if (role === "dosen" && !currentDosen) {
+    return <Navigate to="/mahasiswa/dashboard" replace />;
+  }
+
+  return children;
+}
 
 function App() {
   return (
@@ -36,7 +54,14 @@ function App() {
               <Route path="/pengaturan" element={<Navigate to="/mahasiswa/pengaturan" replace />} />
 
               {/* Mahasiswa routes (Sekarang dibungkus oleh LayoutMahasiswa) */}
-              <Route path="/mahasiswa" element={<LayoutMahasiswa />}>
+              <Route
+                path="/mahasiswa"
+                element={
+                  <ProtectedRole role="mahasiswa">
+                    <LayoutMahasiswa />
+                  </ProtectedRole>
+                }
+              >
                 <Route path="dashboard" element={<DashboardMahasiswa />} />
                 <Route path="booking" element={<BookingForm />} />
                 <Route path="riwayat" element={<RiwayatMahasiswa />} />
@@ -45,7 +70,14 @@ function App() {
               </Route>
               
               {/* Dosen routes */}
-              <Route path="/dosen" element={<LayoutDosen />}>
+              <Route
+                path="/dosen"
+                element={
+                  <ProtectedRole role="dosen">
+                    <LayoutDosen />
+                  </ProtectedRole>
+                }
+              >
                 <Route path="dashboard" element={<DashboardDosen />} />
                 <Route path="detail-pengajuan/:bookingId" element={<DetailPengajuan />} />
                 <Route path="detail-pengajuan" element={<Navigate to="/dosen/dashboard" replace />} />

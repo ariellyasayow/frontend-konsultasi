@@ -9,67 +9,46 @@ export default function DetailPengajuan() {
   const { bookings, students, schedules, currentDosen, updateBookingStatus } = useAppContext();
 
   const booking = bookings.find(
-    (item) => Number(item.id) === Number(bookingId) && item.lecturer_id === currentDosen.id
+    (item) => item.id === bookingId && item.lecturer_id === currentDosen.id
   );
   const mahasiswa = students.find((item) => item.id === booking?.student_id);
-  const jadwalTersedia = schedules.filter(
-    (item) => item.lecturer_id === currentDosen.id && item.is_available
-  );
+  const jadwalDiajukan = schedules.find((item) => item.id === booking?.schedule_id);
 
   const requestedAction = searchParams.get("aksi");
   const [actionMode, setActionMode] = useState(
     ["tolak", "terima"].includes(requestedAction) ? requestedAction : null
   );
   const [alasanTolak, setAlasanTolak] = useState("");
-  const [jadwalDipilih, setJadwalDipilih] = useState("");
+  const [catatanTerima, setCatatanTerima] = useState("");
 
-  const buildBookingTime = (scheduleId) => {
-    const schedule = schedules.find((item) => item.id === Number(scheduleId));
-    if (!schedule) return booking.booking_time;
-
-    const dayIndex = {
-      Minggu: 0,
-      Senin: 1,
-      Selasa: 2,
-      Rabu: 3,
-      Kamis: 4,
-      Jumat: 5,
-      Sabtu: 6,
-    };
-
-    const date = new Date();
-    const targetDay = dayIndex[schedule.day] ?? date.getDay();
-    const diff = (targetDay + 7 - date.getDay()) % 7 || 7;
-    date.setDate(date.getDate() + diff);
-
-    const [hour, minute] = schedule.start_time.split(":").map(Number);
-    date.setHours(hour, minute, 0, 0);
-
-    return date.toISOString();
-  };
-
-  const handleTolak = () => {
+  const handleTolak = async () => {
     if (!alasanTolak.trim()) return alert("Mohon isi alasan penolakan!");
 
-    updateBookingStatus(booking.id, "Ditolak", {
-      catatanDosen: alasanTolak.trim(),
-    });
+    try {
+      await updateBookingStatus(booking.id, "Ditolak", {
+        catatanDosen: alasanTolak.trim(),
+      });
 
-    alert("Berhasil: Pengajuan telah ditolak dan mahasiswa akan dinotifikasi.");
-    navigate("/dosen/dashboard");
+      alert("Berhasil: Pengajuan telah ditolak dan mahasiswa akan dinotifikasi.");
+      navigate("/dosen/dashboard");
+    } catch (error) {
+      alert(error.response?.data?.error || error.message || "Gagal menolak pengajuan.");
+    }
   };
 
-  const handleTerima = () => {
-    if (!jadwalDipilih) return alert("Mohon pilih jadwal bimbingan!");
+  const handleTerima = async () => {
+    try {
+      await updateBookingStatus(booking.id, "Disetujui", {
+        catatanDosen:
+          catatanTerima.trim() ||
+          "Pengajuan disetujui. Silakan hadir sesuai jadwal yang diajukan.",
+      });
 
-    updateBookingStatus(booking.id, "Disetujui", {
-      schedule_id: Number(jadwalDipilih),
-      booking_time: buildBookingTime(jadwalDipilih),
-      catatanDosen: "Pengajuan disetujui. Silakan hadir sesuai jadwal yang dipilih.",
-    });
-
-    alert("Berhasil: Sesi bimbingan disetujui dan masuk ke jadwal mendatang.");
-    navigate("/dosen/dashboard");
+      alert("Berhasil: Sesi bimbingan disetujui dan masuk ke jadwal mendatang.");
+      navigate("/dosen/dashboard");
+    } catch (error) {
+      alert(error.response?.data?.error || error.message || "Gagal menyetujui pengajuan.");
+    }
   };
 
   if (!booking) {
@@ -179,7 +158,7 @@ export default function DetailPengajuan() {
                   onClick={() => setActionMode("terima")}
                   className="flex-1 py-4 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all"
                 >
-                  Setujui & Atur Jadwal
+                  Setujui Jadwal
                 </button>
               </div>
             )}
@@ -215,23 +194,36 @@ export default function DetailPengajuan() {
 
             {actionMode === "terima" && (
               <div className="animate-fade-in-up">
+                <div className="bg-white border border-[#c3c1af]/70 rounded-2xl p-4 mb-4">
+                  <p className="text-[10px] font-bold text-[#405a5c]/45 uppercase tracking-widest mb-2">
+                    Jadwal yang Diajukan
+                  </p>
+                  <p className="text-sm font-black text-[#405a5c]">
+                    {jadwalDiajukan
+                      ? `${jadwalDiajukan.day}, ${jadwalDiajukan.start_time} - ${jadwalDiajukan.end_time} WITA`
+                      : new Date(booking.booking_time).toLocaleString("id-ID", {
+                          day: "numeric",
+                          month: "long",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        }) + " WITA"}
+                  </p>
+                  <p className="text-xs font-medium text-[#5f7e7b] mt-1">
+                    Jadwal ini berasal dari pilihan mahasiswa saat mengajukan bimbingan.
+                  </p>
+                </div>
+
                 <label className="block text-xs font-bold text-[#405a5c] uppercase tracking-wide mb-2">
-                  Pilih Slot Jadwal untuk Mahasiswa
+                  Catatan untuk Mahasiswa (Opsional)
                 </label>
-                <select
-                  value={jadwalDipilih}
-                  onChange={(e) => setJadwalDipilih(e.target.value)}
-                  className="w-full bg-white border border-[#c3c1af]/70 text-[#405a5c] rounded-xl px-4 py-4 focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] font-medium mb-4 cursor-pointer"
-                >
-                  <option value="" disabled>
-                    Pilih jadwal yang tersedia...
-                  </option>
-                  {jadwalTersedia.map((jadwal) => (
-                    <option key={jadwal.id} value={jadwal.id}>
-                      {jadwal.day}, {jadwal.start_time} - {jadwal.end_time} WITA (GMeet)
-                    </option>
-                  ))}
-                </select>
+                <textarea
+                  value={catatanTerima}
+                  onChange={(e) => setCatatanTerima(e.target.value)}
+                  placeholder="Tambahkan arahan singkat sebelum sesi dimulai..."
+                  rows="3"
+                  className="w-full bg-white border border-[#c3c1af]/70 text-[#405a5c] rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] resize-none mb-4"
+                ></textarea>
                 <div className="flex gap-3">
                   <button
                     onClick={() => setActionMode(null)}
@@ -241,12 +233,7 @@ export default function DetailPengajuan() {
                   </button>
                   <button
                     onClick={handleTerima}
-                    disabled={!jadwalDipilih}
-                    className={`flex-1 py-3 text-white text-sm font-bold rounded-xl transition-colors shadow-sm ${
-                      jadwalDipilih
-                        ? "bg-orange-600 hover:bg-orange-700 font-bold shadow-md hover:shadow-lg transition-all"
-                        : "bg-[#c3c1af] cursor-not-allowed"
-                    }`}
+                    className="flex-1 py-3 bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold rounded-xl shadow-md hover:shadow-lg transition-all"
                   >
                     Konfirmasi Persetujuan
                   </button>

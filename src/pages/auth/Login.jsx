@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axiosInstance from "../../api/axiosInstance";
+import { useAppContext } from "../../context/AppContext";
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login } = useAppContext();
   const [activeTab, setActiveTab] = useState("mahasiswa"); // 'mahasiswa' atau 'dosen'
   
   // State untuk form
@@ -19,27 +20,19 @@ export default function Login() {
     setLoading(true);
 
     try {
-      // Panggil backend API
-      const res = await axiosInstance.post("/auth/login", {
+      const res = await login({
         email,
-        password
+        password,
+        expectedRole: activeTab,
       });
 
-      // Simpan token
-      localStorage.setItem("token", res.data.token);
-
-      // Arahkan ke dashboard
-      if (res.data.user.role === "mahasiswa") {
+      if (res.user.role === "mahasiswa") {
         navigate("/mahasiswa/dashboard");
       } else {
         navigate("/dosen/dashboard");
       }
-      
-      // Merefresh window agar AppContext memuat ulang JWT dari localStorage
-      window.location.reload();
-
     } catch (error) {
-      setErrorMsg(error.response?.data?.error || "Kredensial tidak valid atau server bermasalah.");
+      setErrorMsg(error.message || "Kredensial tidak valid atau server bermasalah.");
     } finally {
       setLoading(false);
     }
@@ -187,8 +180,8 @@ export default function Login() {
                         <input type="checkbox" id="remember-mhs" className="w-4 h-4 text-[#405a5c] bg-[#f0efe6] border-[#c3c1af] rounded focus:ring-[#5f7e7b]" />
                         <label htmlFor="remember-mhs" className="ml-2 text-xs text-[#405a5c]/65">Ingat perangkat ini untuk 30 hari</label>
                       </div>
-                      <button type="submit" className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg px-4 py-3 text-sm shadow-md hover:shadow-lg transition-all">
-                        Masuk sebagai Mahasiswa
+                      <button type="submit" disabled={loading} className="w-full bg-orange-600 hover:bg-orange-700 disabled:bg-[#c3c1af] disabled:cursor-not-allowed text-white font-bold rounded-lg px-4 py-3 text-sm shadow-md hover:shadow-lg transition-all">
+                        {loading ? "Memverifikasi..." : "Masuk sebagai Mahasiswa"}
                       </button>
                     </form>
                   </div>
@@ -225,8 +218,8 @@ export default function Login() {
                         <input type="checkbox" id="remember-dsn" className="w-4 h-4 text-[#405a5c] bg-[#f0efe6] border-[#c3c1af] rounded focus:ring-[#5f7e7b]" />
                         <label htmlFor="remember-dsn" className="ml-2 text-xs text-[#405a5c]/65">Ingat perangkat ini untuk 30 hari</label>
                       </div>
-                      <button type="submit" className="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg px-4 py-3 text-sm shadow-md hover:shadow-lg transition-all">
-                        Masuk sebagai Dosen
+                      <button type="submit" disabled={loading} className="w-full bg-orange-600 hover:bg-orange-700 disabled:bg-[#c3c1af] disabled:cursor-not-allowed text-white font-bold rounded-lg px-4 py-3 text-sm shadow-md hover:shadow-lg transition-all">
+                        {loading ? "Memverifikasi..." : "Masuk sebagai Dosen"}
                       </button>
                     </form>
                   </div>

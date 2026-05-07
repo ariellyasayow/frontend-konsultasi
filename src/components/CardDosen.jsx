@@ -31,7 +31,7 @@ export default function CardDosen({ dosen }) {
       </div>
 
       {/* Tombol Aksi */}
-      <Link to="/mahasiswa/booking" className="w-full py-2.5 bg-white border-2 border-[#c3c1af]/60 hover:border-[#405a5c] text-[#405a5c] text-sm font-bold rounded-xl text-center transition-colors">
+      <Link to={`/mahasiswa/booking?dosenId=${dosen.id}`} className="w-full py-2.5 bg-white border-2 border-[#c3c1af]/60 hover:border-[#405a5c] text-[#405a5c] text-sm font-bold rounded-xl text-center transition-colors">
         Ajukan Bimbingan
       </Link>
     </div>

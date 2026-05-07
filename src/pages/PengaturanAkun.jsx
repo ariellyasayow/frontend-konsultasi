@@ -36,20 +36,24 @@ export default function PengaturanAkun() {
     setNotificationPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (updateCurrentProfile) {
-      updateCurrentProfile(
+    try {
+      await updateCurrentProfile(
         {
           name: formData.name.trim(),
           email: formData.email.trim(),
+          notificationEmailEnabled: notificationPrefs.email,
+          notificationWhatsappEnabled: notificationPrefs.whatsapp,
         },
         profileRole
       );
-    }
 
-    alert("Profil berhasil diperbarui!");
+      alert("Profil berhasil diperbarui!");
+    } catch (error) {
+      alert(error.message || "Gagal memperbarui profil.");
+    }
   };
 
   return (

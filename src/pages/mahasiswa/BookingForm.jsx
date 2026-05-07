@@ -1,13 +1,15 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAppContext } from "../../context/AppContext";
 
 export default function BookingForm() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { lecturers, schedules, currentUser, addBooking } = useAppContext();
+  const initialDosenId = searchParams.get("dosenId") || "";
 
   // STATE MANAJEMEN UNTUK FORM
-  const [dosenId, setDosenId] = useState("");
+  const [dosenId, setDosenId] = useState(initialDosenId);
   const [topik, setTopik] = useState("");
   const [tahap, setTahap] = useState("proposal");
   const [catatan, setCatatan] = useState("");
@@ -19,7 +21,7 @@ export default function BookingForm() {
     setJadwalPilih(""); // Reset jadwal yang sudah dipilih sebelumnya jika dosen diganti
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const topicLabels = {
       ai_programming: "Adopsi AI dalam Pemrograman",
@@ -32,23 +34,29 @@ export default function BookingForm() {
       finalisasi: "Finalisasi Laporan",
     };
 
-    addBooking({
-      student_id: currentUser.id,
-      lecturer_id: Number(dosenId),
-      schedule_id: Number(jadwalPilih),
-      topic: topicLabels[topik] || topik,
-      thesis_status: thesisLabels[tahap],
-      catatan: catatan.trim(),
-    });
+    try {
+      await addBooking({
+        student_id: currentUser.id,
+        lecturer_id: dosenId,
+        schedule_id: jadwalPilih,
+        topic: topicLabels[topik] || topik,
+        thesis_status: thesisLabels[tahap],
+        catatan: catatan.trim(),
+      });
 
-    alert("Permohonan Bimbingan Berhasil Dikirim!");
-    navigate("/mahasiswa/status");
+      alert("Permohonan Bimbingan Berhasil Dikirim!");
+      navigate("/mahasiswa/status");
+    } catch (error) {
+      alert(error.response?.data?.error || error.message || "Gagal mengirim permohonan bimbingan.");
+    }
   };
 
   // VARIABEL BANTUAN: Mendapatkan data detail dosen dan jadwal yang relevan
-  const selectedLecturer = lecturers.find(l => l.id === parseInt(dosenId));
-  const availableSchedules = schedules.filter(s => s.lecturer_id === parseInt(dosenId));
-  const selectedSchedule = schedules.find(schedule => schedule.id === Number(jadwalPilih));
+  const selectedLecturer = lecturers.find(l => l.id === dosenId);
+  const availableSchedules = schedules.filter(
+    s => s.lecturer_id === dosenId && s.schedule_is_active
+  );
+  const selectedSchedule = schedules.find(schedule => schedule.id === jadwalPilih);
   const hasConflict = selectedSchedule?.day === "Senin" || selectedSchedule?.day === "Kamis";
 
   return (

@@ -16,11 +16,15 @@ export default function StatusPengajuan() {
   const dosen = lecturers.find((l) => l.id === booking?.lecturer_id);
 
   // Fungsi untuk membatalkan pengajuan
-  const handleBatal = () => {
+  const handleBatal = async () => {
     if (window.confirm("Apakah Anda yakin ingin membatalkan pengajuan ini?")) {
-      updateBookingStatus(booking.id, "Dibatalkan");
-      alert("Pengajuan berhasil dibatalkan.");
-      navigate("/mahasiswa/dashboard");
+      try {
+        await updateBookingStatus(booking.id, "Dibatalkan");
+        alert("Pengajuan berhasil dibatalkan.");
+        navigate("/mahasiswa/dashboard");
+      } catch (error) {
+        alert(error.message || "Gagal membatalkan pengajuan.");
+      }
     }
   };
 

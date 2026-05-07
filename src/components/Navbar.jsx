@@ -5,7 +5,7 @@ import { useAppContext } from "../context/AppContext";
 export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { currentUser, currentDosen } = useAppContext();
+  const { bookings, lecturers, students, currentUser, currentDosen, logout } = useAppContext();
   const profile = location.pathname.startsWith("/dosen") ? currentDosen : currentUser;
   const isDosenView = location.pathname.startsWith("/dosen");
   
@@ -14,11 +14,36 @@ export default function Navbar() {
   const notifRef = useRef(null);
   const profileRef = useRef(null);
 
-  const notifications = [
-    { id: 1, title: "Sesi Disetujui", message: "Prof. Injilio menyetujui jadwal Anda pada 16 Okt.", time: "2 jam lalu", read: false },
-    { id: 2, title: "Pengingat Bimbingan", message: "Jangan lupa unggah kuesioner ke Drive.", time: "1 hari lalu", read: true },
-    { id: 3, title: "Sistem Update", message: "Fitur unduh laporan telah tersedia.", time: "3 hari lalu", read: true },
-  ];
+  const notifications = bookings
+    .slice()
+    .sort((a, b) => (b.submitted_at || b.booking_time || 0) - (a.submitted_at || a.booking_time || 0))
+    .slice(0, 4)
+    .map((booking) => {
+      const dosen = lecturers.find((item) => item.id === booking.lecturer_id);
+      const mahasiswa = students.find((item) => item.id === booking.student_id);
+      const tanggal = new Date(booking.booking_time).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+      });
+
+      if (isDosenView) {
+        return {
+          id: booking.id,
+          title: booking.status === "Menunggu Konfirmasi" ? "Pengajuan Baru" : `Status: ${booking.status}`,
+          message: `${mahasiswa?.name || "Mahasiswa"} mengajukan topik "${booking.topic}" untuk ${tanggal}.`,
+          time: tanggal,
+          read: booking.status !== "Menunggu Konfirmasi",
+        };
+      }
+
+      return {
+        id: booking.id,
+        title: `Pengajuan ${booking.status}`,
+        message: `${dosen?.name || "Dosen"} • ${booking.topic}`,
+        time: tanggal,
+        read: !["Menunggu Konfirmasi", "Disetujui"].includes(booking.status),
+      };
+    });
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -37,6 +62,10 @@ export default function Navbar() {
     return null; 
   }
 
+  if (!profile) {
+    return null;
+  }
+
   const handleKeRiwayat = () => {
     setIsNotifOpen(false);
     navigate(isDosenView ? "/dosen/riwayat" : "/mahasiswa/riwayat");
@@ -45,7 +74,8 @@ export default function Navbar() {
   const handleLogout = () => {
     if (window.confirm("Apakah Anda yakin ingin keluar dari sesi ini?")) {
       setIsProfileOpen(false);
-      navigate("/");
+      logout();
+      navigate("/login");
     }
   };
 
@@ -85,15 +115,21 @@ export default function Navbar() {
                 <button className="text-[10px] font-bold text-[#5f7e7b] hover:underline">Tandai dibaca</button>
               </div>
               <div className="max-h-[300px] overflow-y-auto">
-                {notifications.map((notif) => (
-                  <div key={notif.id} className={`p-4 border-b border-[#c3c1af]/20 hover:bg-[#f0efe6] cursor-pointer transition-colors ${!notif.read ? 'bg-[#5f7e7b]/10' : ''}`}>
-                    <div className="flex justify-between items-start mb-1">
-                      <h5 className={`text-xs font-bold ${!notif.read ? 'text-[#405a5c]' : 'text-[#405a5c]/75'}`}>{notif.title}</h5>
-                      <span className="text-[9px] font-bold text-gray-400 whitespace-nowrap ml-2">{notif.time}</span>
+                {notifications.length > 0 ? (
+                  notifications.map((notif) => (
+                    <div key={notif.id} className={`p-4 border-b border-[#c3c1af]/20 hover:bg-[#f0efe6] cursor-pointer transition-colors ${!notif.read ? 'bg-[#5f7e7b]/10' : ''}`}>
+                      <div className="flex justify-between items-start mb-1">
+                        <h5 className={`text-xs font-bold ${!notif.read ? 'text-[#405a5c]' : 'text-[#405a5c]/75'}`}>{notif.title}</h5>
+                        <span className="text-[9px] font-bold text-gray-400 whitespace-nowrap ml-2">{notif.time}</span>
+                      </div>
+                      <p className="text-xs text-[#405a5c]/60 leading-relaxed">{notif.message}</p>
                     </div>
-                    <p className="text-xs text-[#405a5c]/60 leading-relaxed">{notif.message}</p>
+                  ))
+                ) : (
+                  <div className="p-6 text-center">
+                    <p className="text-xs font-bold text-[#405a5c]/55">Belum ada notifikasi booking.</p>
                   </div>
-                ))}
+                )}
               </div>
               <div 
                 onClick={handleKeRiwayat}
