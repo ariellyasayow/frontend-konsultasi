@@ -43,7 +43,20 @@ export const list = query({
       }
     }
 
-    return await ctx.db.query("schedules").collect();
+    const schedules = await ctx.db.query("schedules").collect();
+    const visibleSchedules = [];
+
+    for (const schedule of schedules) {
+      const lecturer = await ctx.db.get(schedule.lecturerId);
+      if (!lecturer?.isAvailable) continue;
+
+      const user = await ctx.db.get(lecturer.userId);
+      if (user?.isActive) {
+        visibleSchedules.push(schedule);
+      }
+    }
+
+    return visibleSchedules;
   },
 });
 

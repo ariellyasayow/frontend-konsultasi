@@ -158,7 +158,7 @@ export default function Login() {
                           required
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder="NoRegis@student.unklab.ac.id" 
+                          placeholder="S22310359@student.unklab.ac.id" 
                           className="w-full bg-[#f0efe6]/45 border border-[#c3c1af]/70 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] focus:border-transparent transition-all"
                         />
                       </div>
@@ -196,7 +196,7 @@ export default function Login() {
                           required
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder="nama.dosen@unklab.ac.id" 
+                          placeholder="injilio@student.unklab.ac.id" 
                           className="w-full bg-[#f0efe6]/45 border border-[#c3c1af]/70 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] focus:border-transparent transition-all"
                         />
                       </div>

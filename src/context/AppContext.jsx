@@ -111,7 +111,6 @@ export function AppProvider({ children }) {
   });
   const [profileOverrides, setProfileOverrides] = useState({});
 
-  const seedDemoData = useMutation(api.seed.seedDemoData);
   const loginDemo = useMutation(api.auth.loginDemo);
   const createBooking = useMutation(api.bookings.create);
   const updateStatus = useMutation(api.bookings.updateStatus);
@@ -193,8 +192,7 @@ export function AppProvider({ children }) {
       bookingsRaw === undefined);
 
   const login = async ({ email, password, expectedRole }) => {
-    await seedDemoData();
-    const result = await loginDemo({ email, password });
+    const result = await loginDemo({ email: email.trim().toLowerCase(), password });
 
     if (expectedRole && result.user.role !== expectedRole) {
       throw new Error(`Akun ini terdaftar sebagai ${result.user.role}.`);

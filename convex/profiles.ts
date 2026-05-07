@@ -10,6 +10,7 @@ export const updateCurrentProfile = mutation({
     notificationWhatsappEnabled: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
+    const email = args.email.trim().toLowerCase();
     const actor = await ctx.db.get(args.actorUserId);
     if (!actor || !actor.isActive) {
       throw new Error("User is not active or does not exist");
@@ -17,7 +18,7 @@ export const updateCurrentProfile = mutation({
 
     const duplicateEmailUser = await ctx.db
       .query("users")
-      .withIndex("by_email", (q) => q.eq("email", args.email))
+      .withIndex("by_email", (q) => q.eq("email", email))
       .unique();
 
     if (duplicateEmailUser && duplicateEmailUser._id !== actor._id) {
@@ -26,7 +27,7 @@ export const updateCurrentProfile = mutation({
 
     await ctx.db.patch(actor._id, {
       name: args.name,
-      email: args.email,
+      email,
     });
 
     if (actor.role === "mahasiswa") {
@@ -39,7 +40,7 @@ export const updateCurrentProfile = mutation({
 
       await ctx.db.patch(mahasiswa._id, {
         name: args.name,
-        email: args.email,
+        email,
         notificationEmailEnabled:
           args.notificationEmailEnabled ?? mahasiswa.notificationEmailEnabled,
         notificationWhatsappEnabled:
@@ -59,7 +60,7 @@ export const updateCurrentProfile = mutation({
 
       await ctx.db.patch(dosen._id, {
         name: args.name,
-        email: args.email,
+        email,
       });
 
       return await ctx.db.get(dosen._id);
