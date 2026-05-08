@@ -1,13 +1,20 @@
 import React, { useState, useRef, useEffect } from "react";
+import { useClerk } from "@clerk/react";
 import { useLocation, useNavigate, Link } from "react-router-dom"; // Tambah Link
 import { useAppContext } from "../context/AppContext";
+import { logoutEverywhere } from "../utils/logout";
 
 export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { bookings, lecturers, students, currentUser, currentDosen, logout } = useAppContext();
-  const profile = location.pathname.startsWith("/dosen") ? currentDosen : currentUser;
+  const { signOut } = useClerk();
+  const { bookings, lecturers, students, currentUser, currentDosen, currentAdmin, logout } = useAppContext();
+  const isAdminView = location.pathname.startsWith("/admin");
   const isDosenView = location.pathname.startsWith("/dosen");
+  const profile = isAdminView ? currentAdmin : isDosenView ? currentDosen : currentUser;
+  const profileRoleLabel = isAdminView
+    ? "Administrator Sistem"
+    : profile?.major || "Dosen Pembimbing";
   
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -25,6 +32,16 @@ export default function Navbar() {
         day: "numeric",
         month: "short",
       });
+
+      if (isAdminView) {
+        return {
+          id: booking.id,
+          title: `Booking ${booking.status}`,
+          message: `${mahasiswa?.name || "Mahasiswa"} dengan ${dosen?.name || "Dosen"} - ${booking.topic}`,
+          time: tanggal,
+          read: booking.status !== "Menunggu Konfirmasi",
+        };
+      }
 
       if (isDosenView) {
         return {
@@ -68,14 +85,13 @@ export default function Navbar() {
 
   const handleKeRiwayat = () => {
     setIsNotifOpen(false);
-    navigate(isDosenView ? "/dosen/riwayat" : "/mahasiswa/riwayat");
+    navigate(isAdminView ? "/admin/akun" : isDosenView ? "/dosen/riwayat" : "/mahasiswa/riwayat");
   };
 
   const handleLogout = () => {
     if (window.confirm("Apakah Anda yakin ingin keluar dari sesi ini?")) {
       setIsProfileOpen(false);
-      logout();
-      navigate("/login");
+      logoutEverywhere({ logout, signOut, navigate });
     }
   };
 
@@ -83,7 +99,7 @@ export default function Navbar() {
     <header className="bg-white/85 backdrop-blur-md border-b border-[#c3c1af]/50 h-20 flex items-center justify-between px-6 lg:px-10 z-40 sticky top-0">
       
       {/* KIRI - Logo Aplikasi (Pindahan dari Sidebar) */}
-      <Link to={isDosenView ? "/dosen/dashboard" : "/mahasiswa/dashboard"} className="flex items-center gap-3 group">
+      <Link to={isAdminView ? "/admin/dashboard" : isDosenView ? "/dosen/dashboard" : "/mahasiswa/dashboard"} className="flex items-center gap-3 group">
         <div className="w-10 h-10 bg-[#405a5c] group-hover:bg-[#5f7e7b] rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-sm transition-colors">
           K
         </div>
@@ -159,7 +175,7 @@ export default function Navbar() {
           >
             <div className="text-right hidden sm:block">
               <p className="text-sm font-bold text-[#405a5c] group-hover:text-[#5f7e7b] transition-colors">{profile.name}</p>
-              <p className="text-[10px] text-[#405a5c]/55 font-bold uppercase tracking-wider">{profile.major || "Dosen Pembimbing"}</p>
+              <p className="text-[10px] text-[#405a5c]/55 font-bold uppercase tracking-wider">{profileRoleLabel}</p>
             </div>
             <div className="w-10 h-10 rounded-full bg-[#405a5c] text-white border border-[#c3c1af]/70 shadow-sm flex items-center justify-center font-bold text-sm transition-transform group-hover:scale-105">
               {profile.name.split(" ").map(n => n[0]).join("").substring(0, 2)}
@@ -174,7 +190,7 @@ export default function Navbar() {
               <div className="p-4 bg-[#f0efe6]/70">
                 <p className="text-sm font-black text-[#405a5c] leading-tight">{profile.name}</p>
                 <p className="text-[10px] text-[#5f7e7b] font-bold uppercase tracking-wider mt-1">
-                  {profile.major || "Dosen Pembimbing"}
+                  {profileRoleLabel}
                 </p>
               </div>
 
@@ -182,7 +198,7 @@ export default function Navbar() {
 
               <div className="p-2">
                 <Link
-                  to={isDosenView ? "/dosen/pengaturan" : "/mahasiswa/pengaturan"}
+                  to={isAdminView ? "/admin/akun" : isDosenView ? "/dosen/pengaturan" : "/mahasiswa/pengaturan"}
                   onClick={() => setIsProfileOpen(false)}
                   className="flex items-center gap-3 px-3 py-2.5 text-sm font-bold text-[#405a5c] hover:bg-[#f0efe6] rounded-lg transition-colors"
                 >
@@ -190,7 +206,7 @@ export default function Navbar() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                   </svg>
-                  Pengaturan Akun
+                  {isAdminView ? "Kelola Akun" : "Pengaturan Akun"}
                 </Link>
 
                 <button

@@ -25,10 +25,12 @@ export const list = query({
     lecturerId: v.optional(v.id("dosen")),
   },
   handler: async (ctx, args) => {
-    if (args.lecturerId) {
+    const lecturerIdFilter = args.lecturerId;
+
+    if (lecturerIdFilter) {
       return await ctx.db
         .query("schedules")
-        .withIndex("by_lecturer", (q) => q.eq("lecturerId", args.lecturerId))
+        .withIndex("by_lecturer", (q) => q.eq("lecturerId", lecturerIdFilter))
         .collect();
     }
 
@@ -92,9 +94,11 @@ export const updateForLecturer = mutation({
       throw new Error("lecturerId is required for admin schedule updates");
     }
 
+    const resolvedLecturerId = lecturerId;
+
     const oldSchedules = await ctx.db
       .query("schedules")
-      .withIndex("by_lecturer", (q) => q.eq("lecturerId", lecturerId))
+      .withIndex("by_lecturer", (q) => q.eq("lecturerId", resolvedLecturerId))
       .collect();
 
     for (const schedule of oldSchedules) {
@@ -104,7 +108,7 @@ export const updateForLecturer = mutation({
     const inserted = [];
     for (const schedule of args.schedules) {
       const id = await ctx.db.insert("schedules", {
-        lecturerId,
+        lecturerId: resolvedLecturerId,
         day: schedule.day,
         startTime: schedule.startTime,
         endTime: schedule.endTime,

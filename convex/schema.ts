@@ -59,6 +59,17 @@ export default defineSchema({
     .index("by_nidn", ["nidn"])
     .index("by_specialization", ["specialization"]),
 
+  admins: defineTable({
+    userId: v.id("users"),
+    staffCode: v.string(),
+    name: v.string(),
+    email: v.string(),
+    department: v.optional(v.string()),
+    permissions: v.array(v.string()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_staff_code", ["staffCode"]),
+
   schedules: defineTable({
     lecturerId: v.id("dosen"),
     day: scheduleDay,

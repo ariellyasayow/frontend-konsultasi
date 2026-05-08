@@ -1,10 +1,13 @@
 import React from "react";
+import { useClerk } from "@clerk/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppContext } from "../context/AppContext";
+import { logoutEverywhere } from "../utils/logout";
 
 export default function SidebarMahasiswa() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { signOut } = useClerk();
   const { logout } = useAppContext();
 
   const menuItems = [
@@ -27,8 +30,7 @@ export default function SidebarMahasiswa() {
 
   const handleLogout = () => {
     if (window.confirm("Apakah Anda yakin ingin keluar dari sesi ini?")) {
-      logout();
-      navigate("/login");
+      logoutEverywhere({ logout, signOut, navigate });
     }
   };
 

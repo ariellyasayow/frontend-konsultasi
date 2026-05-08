@@ -60,6 +60,27 @@ const normalizeLecturer = (lecturer, override = {}) =>
       }
     : null;
 
+const normalizeAdmin = (admin, user = null) =>
+  admin
+    ? {
+        ...admin,
+        id: admin._id,
+        user_id: admin.userId,
+        staff_code: admin.staffCode,
+        department: admin.department || "Administrator Sistem",
+        role: "admin",
+      }
+    : user?.role === "admin"
+      ? {
+          ...user,
+          id: user._id,
+          user_id: user._id,
+          staff_code: "ADMIN",
+          department: "Administrator Sistem",
+          role: "admin",
+        }
+      : null;
+
 const normalizeSchedule = (schedule) =>
   schedule
     ? {
@@ -102,6 +123,29 @@ const normalizeBooking = (booking) =>
       }
     : null;
 
+const normalizeManagedAccount = (account) => {
+  if (!account?.user) return null;
+
+  const user = normalizeUser(account.user);
+  const profile =
+    user.role === "mahasiswa"
+      ? normalizeStudent(account.profile)
+      : user.role === "dosen"
+        ? normalizeLecturer(account.profile)
+        : normalizeAdmin(account.profile, account.user);
+
+  return {
+    id: user.id,
+    user,
+    profile,
+    role: user.role,
+    name: user.name,
+    email: user.email,
+    is_active: user.is_active,
+    last_login_at: user.last_login_at,
+  };
+};
+
 const toClock = (value) => String(value || "").slice(0, 5);
 
 export function AppProvider({ children }) {
@@ -112,15 +156,20 @@ export function AppProvider({ children }) {
   const [profileOverrides, setProfileOverrides] = useState({});
 
   const loginDemo = useMutation(api.auth.loginDemo);
+  const loginWithClerkEmailDemo = useMutation(api.auth.loginWithClerkEmailDemo);
   const createBooking = useMutation(api.bookings.create);
   const updateStatus = useMutation(api.bookings.updateStatus);
   const updateLecturerSchedules = useMutation(api.schedules.updateForLecturer);
   const updateProfileMutation = useMutation(api.profiles.updateCurrentProfile);
+  const createManagedAccountMutation = useMutation(api.admin.createAccount);
+  const setManagedAccountActiveMutation = useMutation(api.admin.setAccountActive);
+  const resetManagedAccountPasswordMutation = useMutation(api.admin.resetPassword);
 
   const me = useQuery(
     api.auth.meByUserId,
     sessionUserId ? { userId: sessionUserId } : "skip"
   );
+  const isAdminSession = me?.user?.role === "admin";
   const usersRaw = useQuery(api.catalog.listUsers, {});
   const studentsRaw = useQuery(api.catalog.listStudents, {});
   const lecturersRaw = useQuery(api.catalog.listLecturers, {});
@@ -128,6 +177,10 @@ export function AppProvider({ children }) {
   const bookingsRaw = useQuery(
     api.bookings.listForActor,
     sessionUserId ? { actorUserId: sessionUserId } : "skip"
+  );
+  const adminAccountsRaw = useQuery(
+    api.admin.listAccounts,
+    sessionUserId && isAdminSession ? { actorUserId: sessionUserId } : "skip"
   );
 
   useEffect(() => {
@@ -165,6 +218,10 @@ export function AppProvider({ children }) {
     () => (bookingsRaw || []).map(normalizeBooking),
     [bookingsRaw]
   );
+  const adminAccounts = useMemo(
+    () => (adminAccountsRaw || []).map(normalizeManagedAccount).filter(Boolean),
+    [adminAccountsRaw]
+  );
 
   const currentUser = useMemo(
     () =>
@@ -180,6 +237,11 @@ export function AppProvider({ children }) {
     [me, profileOverrides]
   );
 
+  const currentAdmin = useMemo(
+    () => normalizeAdmin(me?.admin, me?.user),
+    [me]
+  );
+
   const currentAuthUser = useMemo(() => normalizeUser(me?.user), [me]);
   const isAuthenticated = Boolean(sessionUserId && currentAuthUser);
   const loading =
@@ -189,7 +251,8 @@ export function AppProvider({ children }) {
       studentsRaw === undefined ||
       lecturersRaw === undefined ||
       schedulesRaw === undefined ||
-      bookingsRaw === undefined);
+      bookingsRaw === undefined ||
+      (isAdminSession && adminAccountsRaw === undefined));
 
   const login = async ({ email, password, expectedRole }) => {
     const result = await loginDemo({ email: email.trim().toLowerCase(), password });
@@ -197,6 +260,17 @@ export function AppProvider({ children }) {
     if (expectedRole && result.user.role !== expectedRole) {
       throw new Error(`Akun ini terdaftar sebagai ${result.user.role}.`);
     }
+
+    localStorage.setItem(STORAGE_USER_ID, result.user._id);
+    localStorage.removeItem("token");
+    setSessionUserId(result.user._id);
+    return result;
+  };
+
+  const loginWithClerkEmail = async ({ email }) => {
+    const result = await loginWithClerkEmailDemo({
+      email: email.trim().toLowerCase(),
+    });
 
     localStorage.setItem(STORAGE_USER_ID, result.user._id);
     localStorage.removeItem("token");
@@ -302,6 +376,41 @@ export function AppProvider({ children }) {
     });
   };
 
+  const createManagedAccount = async (payload) => {
+    if (!sessionUserId) {
+      throw new Error("Sesi admin tidak ditemukan. Silakan login ulang.");
+    }
+
+    return await createManagedAccountMutation({
+      actorUserId: sessionUserId,
+      ...payload,
+    });
+  };
+
+  const setManagedAccountActive = async (userId, isActive) => {
+    if (!sessionUserId) {
+      throw new Error("Sesi admin tidak ditemukan. Silakan login ulang.");
+    }
+
+    return await setManagedAccountActiveMutation({
+      actorUserId: sessionUserId,
+      userId,
+      isActive,
+    });
+  };
+
+  const resetManagedAccountPassword = async (userId, newPassword) => {
+    if (!sessionUserId) {
+      throw new Error("Sesi admin tidak ditemukan. Silakan login ulang.");
+    }
+
+    return await resetManagedAccountPasswordMutation({
+      actorUserId: sessionUserId,
+      userId,
+      newPassword,
+    });
+  };
+
   const value = useMemo(
     () => ({
       users,
@@ -309,16 +418,22 @@ export function AppProvider({ children }) {
       lecturers,
       schedules,
       bookings,
+      adminAccounts,
       currentUser,
       currentDosen,
+      currentAdmin,
       currentAuthUser,
       isAuthenticated,
       login,
+      loginWithClerkEmail,
       logout,
       addBooking,
       updateBookingStatus,
       updateSchedules,
       updateCurrentProfile,
+      createManagedAccount,
+      setManagedAccountActive,
+      resetManagedAccountPassword,
     }),
     [
       sessionUserId,
@@ -327,8 +442,10 @@ export function AppProvider({ children }) {
       lecturers,
       schedules,
       bookings,
+      adminAccounts,
       currentUser,
       currentDosen,
+      currentAdmin,
       currentAuthUser,
       isAuthenticated,
     ]

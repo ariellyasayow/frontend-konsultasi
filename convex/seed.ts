@@ -159,6 +159,40 @@ async function ensureStudent(
   });
 }
 
+async function ensureAdmin(
+  ctx: any,
+  input: {
+    userId: any;
+    staffCode: string;
+    name: string;
+    email: string;
+    department?: string;
+  },
+) {
+  const existingByUser = await (ctx.db as any)
+    .query("admins")
+    .withIndex("by_user", (q: any) => q.eq("userId", input.userId))
+    .unique();
+
+  const values = {
+    staffCode: input.staffCode,
+    name: input.name,
+    email: normalizeEmail(input.email),
+    department: input.department ?? "Akademik",
+    permissions: ["accounts:read", "accounts:create", "accounts:update"],
+  };
+
+  if (existingByUser) {
+    await ctx.db.patch(existingByUser._id, values);
+    return existingByUser._id;
+  }
+
+  return await (ctx.db as any).insert("admins", {
+    userId: input.userId,
+    ...values,
+  });
+}
+
 async function ensureDefaultSchedules(
   ctx: any,
   lecturerId: any,
@@ -209,6 +243,11 @@ export const seedDemoData = mutation({
       aliases: ["injilio@unklab.ac.id"],
       role: "dosen",
     });
+    const adminUserId = await ensureUser(ctx, {
+      name: "Admin Akademik",
+      email: "admin@unklab.ac.id",
+      role: "admin",
+    });
 
     const budiId = await ensureLecturer(ctx, {
       userId: budiUserId,
@@ -237,7 +276,7 @@ export const seedDemoData = mutation({
     });
     const karenUserId = await ensureUser(ctx, {
       name: "Karen Putri Wendry",
-      email: "s22310360@student.unklab.ac.id",
+      email: "s22310244@student.unklab.ac.id",
       aliases: ["s105012025@student.unklab.ac.id"],
       role: "mahasiswa",
     });
@@ -253,12 +292,20 @@ export const seedDemoData = mutation({
     });
     await ensureStudent(ctx, {
       userId: karenUserId,
-      nim: "S22310360",
+      nim: "S22310244",
       name: "Karen Putri Wendry",
       email: "s22310360@student.unklab.ac.id",
       semester: 6,
       progress: 80,
       currentAdvisorId: budiId,
+    });
+
+    await ensureAdmin(ctx, {
+      userId: adminUserId,
+      staffCode: "ADM-001",
+      name: "Admin Akademik",
+      email: "admin@unklab.ac.id",
+      department: "Fakultas Ilmu Komputer",
     });
 
     await ensureDefaultSchedules(ctx, budiId, [
@@ -302,6 +349,7 @@ export const seedDemoData = mutation({
         "s22310360@student.unklab.ac.id",
         "budi.santoso@unklab.ac.id",
         "injilio@student.unklab.ac.id",
+        "admin@unklab.ac.id",
       ],
     };
   },

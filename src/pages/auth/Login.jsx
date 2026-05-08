@@ -1,11 +1,13 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { SignOutButton, useSignIn, useUser } from "@clerk/react";
 import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../../context/AppContext";
+import { clearClerkLogoutFlag, wasClerkLogoutRecent } from "../../utils/logout";
 
-export default function Login() {
+export default function Login({ clerkEnabled = false }) {
   const navigate = useNavigate();
-  const { login } = useAppContext();
-  const [activeTab, setActiveTab] = useState("mahasiswa"); // 'mahasiswa' atau 'dosen'
+  const { login, loginWithClerkEmail } = useAppContext();
+  const [activeTab, setActiveTab] = useState("mahasiswa");
   
   // State untuk form
   const [email, setEmail] = useState("");
@@ -13,6 +15,30 @@ export default function Login() {
   const [errorMsg, setErrorMsg] = useState("");
 
   const [loading, setLoading] = useState(false);
+  const roleOptions = [
+    {
+      key: "mahasiswa",
+      label: "Mahasiswa",
+      emailLabel: "Email Universitas",
+      placeholder: "s22310359@student.unklab.ac.id",
+      button: "Masuk sebagai Mahasiswa",
+    },
+    {
+      key: "dosen",
+      label: "Dosen",
+      emailLabel: "Email Dosen",
+      placeholder: "injilio@student.unklab.ac.id",
+      button: "Masuk sebagai Dosen",
+    },
+    {
+      key: "admin",
+      label: "Admin",
+      emailLabel: "Email Admin",
+      placeholder: "admin@unklab.ac.id",
+      button: "Masuk sebagai Admin",
+    },
+  ];
+  const activeRole = roleOptions.find((role) => role.key === activeTab) || roleOptions[0];
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -28,13 +54,25 @@ export default function Login() {
 
       if (res.user.role === "mahasiswa") {
         navigate("/mahasiswa/dashboard");
-      } else {
+      } else if (res.user.role === "dosen") {
         navigate("/dosen/dashboard");
+      } else {
+        navigate("/admin/dashboard");
       }
     } catch (error) {
       setErrorMsg(error.message || "Kredensial tidak valid atau server bermasalah.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const goToRoleHome = (role) => {
+    if (role === "mahasiswa") {
+      navigate("/mahasiswa/dashboard");
+    } else if (role === "dosen") {
+      navigate("/dosen/dashboard");
+    } else {
+      navigate("/admin/dashboard");
     }
   };
 
@@ -114,30 +152,46 @@ export default function Login() {
               <p className="text-sm text-[#405a5c]/60 mb-8">Masuk untuk mengakses dashboard akademik Anda.</p>
 
               {/* TAB SWITCHER */}
-              <div className="flex p-1 bg-[#f0efe6] rounded-lg mb-6 relative">
-                {/* Background aktif (Pill slider) */}
-                <div 
-                  className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-white rounded-md shadow transition-transform duration-300 ease-in-out ${activeTab === 'dosen' ? 'translate-x-full left-1' : 'left-1'}`}
-                ></div>
-                
-                <button 
-                  onClick={() => { setActiveTab("mahasiswa"); setErrorMsg(""); }}
-                  className={`flex-1 py-2 text-sm font-semibold rounded-md relative z-10 transition-colors duration-300 ${activeTab === "mahasiswa" ? "text-[#405a5c]" : "text-[#405a5c]/55 hover:text-[#405a5c]"}`}
-                >
-                  Mahasiswa
-                </button>
-                <button 
-                  onClick={() => { setActiveTab("dosen"); setErrorMsg(""); }}
-                  className={`flex-1 py-2 text-sm font-semibold rounded-md relative z-10 transition-colors duration-300 ${activeTab === "dosen" ? "text-[#405a5c]" : "text-[#405a5c]/55 hover:text-[#405a5c]"}`}
-                >
-                  Dosen
-                </button>
+              <div className="grid grid-cols-3 gap-1 p-1 bg-[#f0efe6] rounded-lg mb-6">
+                {roleOptions.map((role) => (
+                  <button
+                    key={role.key}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(role.key);
+                      setErrorMsg("");
+                    }}
+                    className={`py-2 text-sm font-semibold rounded-md transition-all duration-300 ${
+                      activeTab === role.key
+                        ? "bg-white text-[#405a5c] shadow"
+                        : "text-[#405a5c]/55 hover:text-[#405a5c]"
+                    }`}
+                  >
+                    {role.label}
+                  </button>
+                ))}
               </div>
 
               {/* Tampilkan Error Jika Ada */}
               {errorMsg && (
                 <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 text-xs rounded-lg">
                   {errorMsg}
+                </div>
+              )}
+
+              {clerkEnabled ? (
+                <ClerkLoginBridge
+                  onLinked={async (email) => {
+                    const result = await loginWithClerkEmail({ email });
+                    goToRoleHome(result.user.role);
+                  }}
+                />
+              ) : (
+                <div className="mb-5 p-3 bg-[#f0efe6] border border-[#c3c1af]/60 rounded-lg">
+                  <p className="text-xs font-bold text-[#405a5c]/70">
+                    Clerk belum aktif di frontend utama. Pastikan `VITE_CLERK_PUBLISHABLE_KEY`
+                    ada di root `.env.local`.
+                  </p>
                 </div>
               )}
 
@@ -165,7 +219,7 @@ export default function Login() {
                       <div>
                         <div className="flex justify-between items-center mb-1">
                           <label className="block text-xs font-semibold text-[#405a5c]">Kata Sandi</label>
-                          <a href="#" className="text-xs text-[#5f7e7b] hover:underline font-medium">Lupa kata sandi?</a>
+                          <span className="text-xs text-[#5f7e7b] font-medium">Hubungi admin jika lupa</span>
                         </div>
                         <input 
                           type="password" 
@@ -190,20 +244,20 @@ export default function Login() {
                   <div className="w-1/2 px-1">
                     <form onSubmit={handleLogin} className="space-y-5">
                       <div>
-                        <label className="block text-xs font-semibold text-[#405a5c] mb-1">Email Dosen / NIDN</label>
+                        <label className="block text-xs font-semibold text-[#405a5c] mb-1">{activeRole.emailLabel}</label>
                         <input 
                           type="email" 
                           required
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          placeholder="injilio@student.unklab.ac.id" 
+                          placeholder={activeRole.placeholder}
                           className="w-full bg-[#f0efe6]/45 border border-[#c3c1af]/70 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#5f7e7b] focus:border-transparent transition-all"
                         />
                       </div>
                       <div>
                         <div className="flex justify-between items-center mb-1">
                           <label className="block text-xs font-semibold text-[#405a5c]">Kata Sandi</label>
-                          <a href="#" className="text-xs text-[#5f7e7b] hover:underline font-medium">Lupa kata sandi?</a>
+                          <span className="text-xs text-[#5f7e7b] font-medium">Hubungi admin jika lupa</span>
                         </div>
                         <input 
                           type="password" 
@@ -219,7 +273,7 @@ export default function Login() {
                         <label htmlFor="remember-dsn" className="ml-2 text-xs text-[#405a5c]/65">Ingat perangkat ini untuk 30 hari</label>
                       </div>
                       <button type="submit" disabled={loading} className="w-full bg-orange-600 hover:bg-orange-700 disabled:bg-[#c3c1af] disabled:cursor-not-allowed text-white font-bold rounded-lg px-4 py-3 text-sm shadow-md hover:shadow-lg transition-all">
-                        {loading ? "Memverifikasi..." : "Masuk sebagai Dosen"}
+                        {loading ? "Memverifikasi..." : activeRole.button}
                       </button>
                     </form>
                   </div>
@@ -234,6 +288,136 @@ export default function Login() {
            </div>
         </div>
       </main>
+    </div>
+  );
+}
+
+function ClerkLoginBridge({ onLinked }) {
+  const { signIn, fetchStatus } = useSignIn();
+  const { isLoaded, isSignedIn, user } = useUser();
+  const [linkedEmail, setLinkedEmail] = useState("");
+  const [status, setStatus] = useState({ loading: false, error: "" });
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const callbackUrl = origin ? `${origin}/sso-callback` : "/sso-callback";
+  const completeUrl = origin ? `${origin}/login` : "/login";
+  const email =
+    user?.primaryEmailAddress?.emailAddress ||
+    user?.emailAddresses?.[0]?.emailAddress ||
+    "";
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || !email || linkedEmail === email) return;
+
+    if (wasClerkLogoutRecent()) {
+      return;
+    }
+
+    let ignore = false;
+    setLinkedEmail(email);
+    setStatus({ loading: true, error: "" });
+
+    onLinked(email)
+      .then(() => {
+        clearClerkLogoutFlag();
+      })
+      .catch((error) => {
+        if (!ignore) {
+          setStatus({
+            loading: false,
+            error:
+              error.message ||
+              "Email Clerk belum cocok dengan akun akademik. Hubungi admin.",
+          });
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [email, isLoaded, isSignedIn, linkedEmail, onLinked]);
+
+  if (!isLoaded) {
+    return (
+      <div className="mb-5 p-3 bg-[#f0efe6] border border-[#c3c1af]/60 rounded-lg">
+        <p className="text-xs font-bold text-[#405a5c]/70">Memuat Clerk...</p>
+      </div>
+    );
+  }
+
+  if (!isSignedIn) {
+    const handleGoogleSignIn = async () => {
+      setStatus({ loading: true, error: "" });
+
+      try {
+        await signIn.sso({
+          strategy: "oauth_google",
+          redirectUrl: callbackUrl,
+          redirectCallbackUrl: completeUrl,
+        });
+      } catch (error) {
+        setStatus({
+          loading: false,
+          error: error.message || "Gagal memulai login Google.",
+        });
+      }
+    };
+
+    return (
+      <div className="mb-5 p-4 bg-[#f0efe6] border border-[#c3c1af]/60 rounded-xl">
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          disabled={fetchStatus === "fetching" || status.loading}
+          className="w-full bg-[#405a5c] hover:bg-[#5f7e7b] disabled:bg-[#c3c1af] disabled:cursor-not-allowed text-white font-bold rounded-lg px-4 py-3 text-sm shadow-md hover:shadow-lg transition-all"
+        >
+          {status.loading ? "Membuka Google..." : "Masuk dengan Google"}
+        </button>
+        <p className="mt-3 text-xs text-[#405a5c]/65 leading-relaxed">
+          Gunakan email yang sudah dibuat oleh admin. Jika Google belum muncul,
+          aktifkan Google OAuth di dashboard Clerk.
+        </p>
+        {status.error && (
+          <p className="mt-3 text-xs font-bold text-red-700">{status.error}</p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-5 p-4 bg-[#5f7e7b]/10 border border-[#5f7e7b]/30 rounded-xl">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-black text-[#405a5c]">Clerk aktif</p>
+          <p className="text-xs text-[#405a5c]/65 mt-1">{email}</p>
+          <p className="text-xs font-bold text-[#5f7e7b] mt-2">
+            {status.loading ? "Mencocokkan akun akademik..." : "Sesi Clerk terhubung."}
+          </p>
+        </div>
+        <SignOutButton>
+          <button
+            type="button"
+            className="px-3 py-2 rounded-lg bg-white text-[#405a5c] text-xs font-black border border-[#c3c1af]/60 hover:bg-[#f0efe6]"
+          >
+            Ganti
+          </button>
+        </SignOutButton>
+      </div>
+
+      {status.error && (
+        <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-xs font-bold text-red-700">{status.error}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLinkedEmail("");
+              setStatus({ loading: false, error: "" });
+            }}
+            className="mt-2 text-xs font-black text-red-800 underline"
+          >
+            Coba cocokkan lagi
+          </button>
+        </div>
+      )}
     </div>
   );
 }
